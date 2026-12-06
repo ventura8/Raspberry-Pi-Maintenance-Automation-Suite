@@ -1,6 +1,6 @@
 # Dated snapshot (DL3007) rather than :latest. `pacman -Syu` below upgrades
 # to current rolling Arch, so the lane still tracks rolling Arch.
-FROM archlinux:base-20261122.0.629543
+FROM archlinux:base-20261129.0.632636
 
 # Prefer a generated UTF-8 locale for predictable test environments.
 ENV LANG=en_US.UTF-8
