@@ -360,23 +360,64 @@ reboot_reason_from_output() {
     return 0
 }
 
-# Why the OS asks for a reboot: packages listed in reboot-required.pkgs (Debian/Ubuntu) and a
-# running kernel that differs from the newest installed one.
-pkg_reboot_reasons() {
-    local flag="${REBOOT_REQUIRED_FILE:-/var/run/reboot-required}"
-    local modules_dir="${REBOOT_MODULES_DIR:-/lib/modules}" running newest
-    if [[ -s "${flag}.pkgs" ]]; then
-        _pi_echo "  Packages that requested the reboot:"
-        sort -u "${flag}.pkgs" | sed 's/^/    - /'
-    else
-        _pi_echof "  - %s is present (no package list recorded)." "$flag"
+# Reboot flag details: when it was raised and the message the package scripts wrote into it.
+_reboot_flag_details() {
+    local flag="$1" since message
+    since=$(date -r "$flag" '+%Y-%m-%d %H:%M:%S' 2> /dev/null)
+    _pi_echof "  - Reboot flag %s raised at %s." "$flag" "${since:-unknown time}"
+    message=$(tr -s '[:space:]' ' ' < "$flag" 2> /dev/null | sed 's/^ //;s/ $//')
+    if [[ -n "$message" ]]; then
+        _pi_echof "    Message: %s" "$message"
     fi
+    return 0
+}
+
+# Packages from reboot-required.pkgs (Debian/Ubuntu), each with its installed version when known.
+_reboot_pkg_details() {
+    local pkgs_file="$1" pkg version
+    if [[ ! -s "$pkgs_file" ]]; then
+        _pi_echo "  - No package list was recorded for this reboot request."
+        return 0
+    fi
+    _pi_echo "  - Packages that requested the reboot:"
+    while IFS= read -r pkg; do
+        [[ -n "$pkg" ]] || continue
+        version=$(dpkg-query -W -f='${Version}' "$pkg" 2> /dev/null)
+        if [[ -n "$version" ]]; then
+            _pi_echof "      * %s (now %s)" "$pkg" "$version"
+        else
+            _pi_echof "      * %s" "$pkg"
+        fi
+    done < <(sort -u "$pkgs_file")
+    return 0
+}
+
+# Running vs newest installed kernel, plus how long the current kernel has been up.
+_reboot_kernel_details() {
+    local modules_dir="$1" running newest up
     running=$(uname -r 2> /dev/null)
+    up=$(uptime -p 2> /dev/null)
+    _pi_echof "  - Running kernel: %s (%s)." "${running:-unknown}" "${up:-uptime unknown}"
     if [[ -n "$running" && -d "$modules_dir" ]]; then
         newest=$(find "$modules_dir" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2> /dev/null | sort -V | tail -n1)
         if [[ -n "$newest" && "$newest" != "$running" ]]; then
             _pi_echof "  - New kernel installed: running %s, newest installed %s." "$running" "$newest"
         fi
+    fi
+    return 0
+}
+
+# Why the OS asks for a reboot: flag details, packages from reboot-required.pkgs (Debian/Ubuntu),
+# kernel change, and dnf's needs-restarting verdict on RHEL-family systems.
+pkg_reboot_reasons() {
+    local flag="${REBOOT_REQUIRED_FILE:-/var/run/reboot-required}" verdict
+    _reboot_flag_details "$flag"
+    _reboot_pkg_details "${flag}.pkgs"
+    _reboot_kernel_details "${REBOOT_MODULES_DIR:-/lib/modules}"
+    if command -v needs-restarting > /dev/null 2>&1; then
+        verdict=$(needs-restarting -r 2>&1 | sed 's/^/    /')
+        _pi_echo "  - needs-restarting -r reports:"
+        printf '%s\n' "$verdict"
     fi
     return 0
 }

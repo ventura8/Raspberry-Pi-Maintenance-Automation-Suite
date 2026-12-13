@@ -93,7 +93,8 @@ main() {
             # Check if the output indicates an update was successful or a reboot is required
             if echo "$UPDATE_OUTPUT" | grep -qiE "reboot|UPDATE SUCCESSFUL"; then
                 REBOOT_NEEDED=true
-                REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" "reboot|UPDATE SUCCESSFUL|UPDATE REQUIRED|CURRENT:|LATEST:" \
+                REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" \
+                    "reboot|UPDATE SUCCESSFUL|UPDATE REQUIRED|update available|BOOTLOADER|VL805|CURRENT:|LATEST:" \
                     "rpi-eeprom-update staged a bootloader/EEPROM update that is applied on reboot.")
             else
                 REBOOT_NEEDED=false
@@ -157,7 +158,7 @@ main() {
                 elif echo "$UPDATE_OUTPUT" | grep -qiE "Restarting|Must be restarted|Reboot required|Successfully installed"; then
                     REBOOT_NEEDED=true
                     REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" \
-                        "Restarting|Must be restarted|Reboot required|Successfully installed|Upgrading|Downloading" \
+                        "Restarting|Must be restarted|Reboot required|Successfully installed|Upgrading|New version|Current version" \
                         "fwupd installed a firmware update that needs a restart to activate.")
                 else
                     REBOOT_NEEDED=false

@@ -254,12 +254,22 @@ EOF
     rm -rf "$mods"
     mkdir -p "$mods/0.0.1-old" "$mods/99.9.9-new"
     touch "$flag"
-    printf 'linux-image-arm64\nlibc6\nlinux-image-arm64\n' > "${flag}.pkgs"
-    REBOOT_REQUIRED_FILE="$flag" REBOOT_MODULES_DIR="$mods" run pkg_reboot_reasons
-    rm -rf "$mods" "$flag" "${flag}.pkgs"
+    echo "*** System restart required ***" > "$flag"
+    printf 'linux-image-arm64\nlibc6\nlinux-image-arm64\n\n' > "${flag}.pkgs"
+    printf '#!/bin/bash\n[[ "$*" == *libc6* ]] && printf 2.41-12\n' > "$MOCK_DIR/dpkg-query"
+    printf '#!/bin/bash\necho "Reboot is required to fully utilize these updates."\nexit 1\n' > "$MOCK_DIR/needs-restarting"
+    chmod +x "$MOCK_DIR/dpkg-query" "$MOCK_DIR/needs-restarting"
+    PATH="$MOCK_DIR:$PATH" REBOOT_REQUIRED_FILE="$flag" REBOOT_MODULES_DIR="$mods" run pkg_reboot_reasons
+    rm -rf "$mods" "$flag" "${flag}.pkgs" "$MOCK_DIR/dpkg-query" "$MOCK_DIR/needs-restarting"
+    [[ "$output" =~ "Message: *** System restart required ***" ]]
+    [[ "$output" =~ "* libc6 (now 2.41-12)" ]]
+    [[ "$output" =~ "needs-restarting -r reports:" ]]
+    [[ "$output" =~ "Reboot is required to fully utilize" ]]
     [ "$status" -eq 0 ]
+    [[ "$output" =~ "Reboot flag $flag raised at" ]]
     [[ "$output" =~ "Packages that requested the reboot:" ]]
-    [[ "$output" =~ "    - libc6" ]]
+    [[ "$output" =~ "* libc6" ]]
+    [[ "$output" =~ "Running kernel:" ]]
     [ "$(grep -c 'linux-image-arm64' <<< "$output")" -eq 1 ]
     [[ "$output" =~ "New kernel installed: running" ]]
     [[ "$output" =~ "newest installed 99.9.9-new" ]]
@@ -273,6 +283,7 @@ EOF
     REBOOT_REQUIRED_FILE="$flag" REBOOT_MODULES_DIR="$mods" run pkg_reboot_reasons
     rm -rf "$mods" "$flag"
     [ "$status" -eq 0 ]
-    [[ "$output" =~ "is present (no package list recorded)." ]]
+    [[ "$output" =~ "No package list was recorded" ]]
+    [[ ! "$output" =~ "Message:" ]]
     [[ ! "$output" =~ "New kernel installed" ]]
 }

@@ -252,7 +252,9 @@ update_via_official_iso() {
     fi
 
     local current_fw
+    CURRENT_FW_VERSION=""
     current_fw=$(sudo nvme id-ctrl "$nvme_dev" 2> /dev/null | /usr/bin/grep "fr " | awk '{print $3}' | tr -d '[:space:]')
+    CURRENT_FW_VERSION="$current_fw"
     echo "Current Firmware: $current_fw"
     echo "Latest Firmware:  $FOUND_FW_VERSION"
 
@@ -339,7 +341,7 @@ main() {
                         /usr/bin/grep -qiE "Restarting|Must be restarted|Reboot required|Successfully installed"; then
                         REBOOT_NEEDED=true
                         REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" \
-                            "Restarting|Must be restarted|Reboot required|Successfully installed" \
+                            "Restarting|Must be restarted|Reboot required|Successfully installed|Upgrading|New version" \
                             "fwupd installed Samsung SSD firmware that activates on restart.")
                     fi
                 else
@@ -367,8 +369,8 @@ main() {
                         if update_via_official_iso "$nvme_dev" "$model"; then
                             REBOOT_NEEDED=true
                             REBOOT_REASON=$(_pi_echof \
-                                "  - Samsung firmware %s was flashed to %s (%s) via fumagician; it activates on restart." \
-                                "$FOUND_FW_VERSION" "$nvme_dev" "$model")
+                                "  - Samsung firmware %s -> %s was flashed to %s (%s) via fumagician; it activates on restart." \
+                                "${CURRENT_FW_VERSION:-unknown}" "$FOUND_FW_VERSION" "$nvme_dev" "$model")
                         fi
                     else
                         _pi_echo "No Samsung SSDs detected by nvme-cli."

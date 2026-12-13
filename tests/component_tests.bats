@@ -254,7 +254,8 @@ EOF
     
     [[ "$output" =~ "A reboot is required" ]]
     [[ "$output" =~ "Reason:" ]]
-    [[ "$output" =~ "- linux-image-rpi-v8" ]]
+    [[ "$output" =~ "* linux-image-rpi-v8" ]]
+    [[ "$output" =~ "Running kernel:" ]]
     [[ "$output" =~ "Disk space before update" ]]
     [[ "$output" =~ "Disk space after update" ]]
     [[ "$output" =~ "SHUTDOWN_CALLED" ]]
