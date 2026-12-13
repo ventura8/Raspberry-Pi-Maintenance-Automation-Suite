@@ -245,13 +245,18 @@ EOF
     /usr/bin/chmod +x "$MOCK_DIR/apt-get"
     # Create the reboot flag file
     touch "$REBOOT_REQUIRED_FILE"
+    echo "linux-image-rpi-v8" > "${REBOOT_REQUIRED_FILE}.pkgs"
 
     run bash -c "export PATH=$MOCK_DIR:$PATH; ./scripts/update_pi_os.sh"
     
     # Cleanup
-    rm -f "$REBOOT_REQUIRED_FILE"
+    rm -f "$REBOOT_REQUIRED_FILE" "${REBOOT_REQUIRED_FILE}.pkgs"
     
     [[ "$output" =~ "A reboot is required" ]]
+    [[ "$output" =~ "Reason:" ]]
+    [[ "$output" =~ "- linux-image-rpi-v8" ]]
+    [[ "$output" =~ "Disk space before update" ]]
+    [[ "$output" =~ "Disk space after update" ]]
     [[ "$output" =~ "SHUTDOWN_CALLED" ]]
 }
 
@@ -267,6 +272,8 @@ EOF
 
     run bash -c "export PATH=$MOCK_DIR:$PATH; ./scripts/docker_cleanup.sh"
     [[ "$output" =~ "BUILDX_PRUNE_CALLED" ]]
+    [[ "$output" =~ "Disk space before cleanup" ]]
+    [[ "$output" =~ "Disk space after cleanup" ]]
 }
 
 @test "Component: Docker Cleanup - Legacy Builder" {
@@ -400,6 +407,8 @@ EOF
 
     run bash -c "export PATH=$MOCK_DIR:$PATH; ./scripts/update_pi_firmware.sh"
     [[ "$output" =~ "UPDATE SUCCESSFUL" ]]
+    [[ "$output" =~ "Reason:" ]]
+    [[ "$output" =~ "  - UPDATE SUCCESSFUL" ]]
     [[ "$output" =~ "SHUTDOWN_SCHEDULED" ]]
 }
 
@@ -451,6 +460,7 @@ EOF
     run bash -c "export PATH=$MOCK_DIR:$PATH; ./scripts/update_pi_firmware.sh"
     [[ "$output" =~ "fwupdmgr" ]]
     [[ "$output" =~ "Successfully installed" ]]
+    [[ "$output" =~ "  - Restarting device..." ]]
     [[ "$output" =~ "SHUTDOWN_SCHEDULED" ]]
 }
 

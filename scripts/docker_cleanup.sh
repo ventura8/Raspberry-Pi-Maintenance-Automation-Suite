@@ -41,6 +41,8 @@ main() {
         _pi_echo "$REPORT_SEPARATOR"
         echo ""
 
+        report_disk_space "before cleanup"
+
         _pi_echo "--- Step 1: System Prune ---"
         # system prune handles stopped containers, unused networks, and dangling images.
         # The -a flag is omitted here to ensure compatibility with your Docker version.
@@ -59,6 +61,8 @@ main() {
             sudo docker builder prune -f 2>&1 | grep -vE "DEPRECATED|Install the buildx|docs.docker.com"
         fi
         echo ""
+
+        report_disk_space "after cleanup"
 
         _pi_echo "$REPORT_SEPARATOR"
         echo "   Maintenance Finished at $(date)"

@@ -13,7 +13,7 @@ Pi-capable OS families (Pi 3/4 class; Pi 5 support varies upstream):
 1. `debian:trixie` — coverage gate + Raspberry Pi OS family
 1. `ubuntu:26.04`
 1. `fedora:46`
-1. `rocky:9`
+1. `rocky:10`
 1. `archlinux:latest`
 
 Dockerfiles: `docker/images/tests/<slug>.Dockerfile`
@@ -47,7 +47,7 @@ Local wrapper: `scripts/build-and-test.sh`
 
 # Compat or e2e only
 ./scripts/run_docker_matrix.sh --compat-only --parallel
-./scripts/run_docker_matrix.sh --e2e-only --distro rocky:9 --serial
+./scripts/run_docker_matrix.sh --e2e-only --distro rocky:10 --serial
 
 # Coverage gate only
 ./scripts/run_docker_matrix.sh --coverage-gate

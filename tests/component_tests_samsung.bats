@@ -122,6 +122,7 @@ EOF
     echo "$output" | grep -q "Found: Samsung SSD 970 EVO Plus 1TB on /dev/nvme0n1"
     echo "$output" | grep -q "Latest Firmware:  2B2QEXM7"
     echo "$output" | grep -q "Firmware update applied successfully"
+    echo "$output" | grep -q "Samsung firmware 2B2QEXM7 was flashed to /dev/nvme0n1"
 }
 
 @test "Samsung SSD: Detected via NVMe - 990 PRO Update" {
@@ -866,6 +867,7 @@ EOF2
     echo "DEBUG: $output"
     echo "$output" | grep -q "Updates available. Installing"
     echo "$output" | grep -q "Successfully installed firmware"
+    echo "$output" | grep -q "^  - Successfully installed firmware"
     ! echo "$output" | grep -q "Unknown option"
     ! echo "$output" | grep -q "fwupdmgr update' failed"
     echo "$output" | grep -q "A firmware update was applied. A reboot is required"

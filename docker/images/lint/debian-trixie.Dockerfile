@@ -17,10 +17,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Pinned hadolint + actionlint, both verified natively by ADD --checksum
 # against the publishers' own release checksums.
-ARG HADOLINT_VERSION=v2.15.1
+ARG HADOLINT_VERSION=v2.16.1
 ARG ACTIONLINT_VERSION=1.7.12
 ADD --checksum=sha256:\
-c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507 \
+a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244 \
 "https://github.com/hadolint/hadolint/releases/download\
 /${HADOLINT_VERSION}/hadolint-linux-x86_64" \
     /usr/local/bin/hadolint

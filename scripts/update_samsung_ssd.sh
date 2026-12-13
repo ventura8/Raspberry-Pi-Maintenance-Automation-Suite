@@ -298,6 +298,7 @@ main() {
     HOSTNAME=$(hostname)
     SUBJECT_LINE="Samsung SSD Firmware Update Report for $HOSTNAME - $(date)"
     REBOOT_NEEDED=false
+    REBOOT_REASON=""
 
     {
         _pi_echo "$REPORT_SEPARATOR"
@@ -337,6 +338,9 @@ main() {
                     elif echo "$UPDATE_OUTPUT" |
                         /usr/bin/grep -qiE "Restarting|Must be restarted|Reboot required|Successfully installed"; then
                         REBOOT_NEEDED=true
+                        REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" \
+                            "Restarting|Must be restarted|Reboot required|Successfully installed" \
+                            "fwupd installed Samsung SSD firmware that activates on restart.")
                     fi
                 else
                     _pi_echo "No updates available via LVFS."
@@ -362,6 +366,9 @@ main() {
 
                         if update_via_official_iso "$nvme_dev" "$model"; then
                             REBOOT_NEEDED=true
+                            REBOOT_REASON=$(_pi_echof \
+                                "  - Samsung firmware %s was flashed to %s (%s) via fumagician; it activates on restart." \
+                                "$FOUND_FW_VERSION" "$nvme_dev" "$model")
                         fi
                     else
                         _pi_echo "No Samsung SSDs detected by nvme-cli."
@@ -378,6 +385,8 @@ main() {
         if [[ "$REBOOT_NEEDED" = true ]]; then
             _pi_echo "--- REBOOT STATUS ---"
             _pi_echo "A firmware update was applied. A reboot is required."
+            _pi_echo "Reason:"
+            printf '%s\n' "$REBOOT_REASON"
             _pi_echo "The system will reboot shortly after this report is sent."
         else
             _pi_echo "--- REBOOT STATUS ---"

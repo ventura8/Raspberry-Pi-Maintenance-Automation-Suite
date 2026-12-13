@@ -25,7 +25,7 @@ DISTROS=(
     "debian:trixie"
     "ubuntu:26.04"
     "fedora:46"
-    "rocky:9"
+    "rocky:10"
     "archlinux:latest"
 )
 COVERAGE_DISTRO="debian:trixie"

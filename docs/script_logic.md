@@ -10,7 +10,8 @@ ______________________________________________________________________
 
 - `apt-get update` + `full-upgrade` + `autoremove`
 - Uses `DEBIAN_FRONTEND=noninteractive`
-- Checks `/var/run/reboot-required`
+- Reports free disk space (`df -h /`) before and after the upgrade (`report_disk_space` in `lib/os_pkg.sh`)
+- Checks `/var/run/reboot-required`; when present, the email explains why (`pkg_reboot_reasons`): the packages listed in `/var/run/reboot-required.pkgs` and a running kernel that differs from the newest one in `/lib/modules`
 - Ships `RECIPIENT_EMAIL="your_email@gmail.com"`; the installer rewrites that assignment to the user's configured address on download/`--update`
 
 ### `update_pi_firmware.sh`
@@ -19,6 +20,7 @@ ______________________________________________________________________
 - Checks for `rpi-eeprom-update -a` first (Pi specific).
 - Falls back to `fwupdmgr` (Standard Linux) if Pi tool missing.
 - Refreshes metadata, checks updates, installs, and parses output for reboot requirements.
+- When a reboot is scheduled, the email's `REBOOT STATUS` section lists the reason: the matching tool output lines (`reboot_reason_from_output`) or a generic explanation when none match. `update_samsung_ssd.sh` does the same for fwupd and names the flashed firmware version/device for the fumagician fallback.
 - `fwupdmgr` update detection keys on the release block (`New version:` / `Release ID:`) rather than
   the absence of a "no updates" phrase — modern fwupd always prints a
   `Devices with no available firmware updates:` section for current devices even when another
@@ -47,6 +49,7 @@ ______________________________________________________________________
 
 - `docker system prune -f --volumes`
 - Auto-detects `buildx` vs legacy `builder prune`
+- Reports free disk space (`df -h /`) before and after pruning
 
 ### `update_samsung_ssd.sh`
 

@@ -335,3 +335,48 @@ pkg_update_system() {
     esac
     return
 }
+
+# Disk usage snapshot for maintenance reports ("before" / "after" around updates and prunes).
+report_disk_space() {
+    local label="$1" target="${2:-/}"
+    _pi_echof "--- Disk space %s ---" "$label"
+    if ! df -h "$target" 2>&1; then
+        _pi_echo "Unable to read disk usage."
+    fi
+    echo ""
+    return 0
+}
+
+# Lines of tool output that explain a reboot (fwupd / rpi-eeprom-update / fumagician), indented.
+# Prints the fallback text when nothing in the output matches.
+reboot_reason_from_output() {
+    local output="$1" regex="$2" fallback="$3" lines
+    lines=$(printf '%s\n' "$output" | grep -iE "$regex" | sed 's/^[[:space:]]*/  - /')
+    if [[ -n "$lines" ]]; then
+        printf '%s\n' "$lines"
+    else
+        printf '  - %s\n' "$fallback"
+    fi
+    return 0
+}
+
+# Why the OS asks for a reboot: packages listed in reboot-required.pkgs (Debian/Ubuntu) and a
+# running kernel that differs from the newest installed one.
+pkg_reboot_reasons() {
+    local flag="${REBOOT_REQUIRED_FILE:-/var/run/reboot-required}"
+    local modules_dir="${REBOOT_MODULES_DIR:-/lib/modules}" running newest
+    if [[ -s "${flag}.pkgs" ]]; then
+        _pi_echo "  Packages that requested the reboot:"
+        sort -u "${flag}.pkgs" | sed 's/^/    - /'
+    else
+        _pi_echof "  - %s is present (no package list recorded)." "$flag"
+    fi
+    running=$(uname -r 2> /dev/null)
+    if [[ -n "$running" && -d "$modules_dir" ]]; then
+        newest=$(find "$modules_dir" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2> /dev/null | sort -V | tail -n1)
+        if [[ -n "$newest" && "$newest" != "$running" ]]; then
+            _pi_echof "  - New kernel installed: running %s, newest installed %s." "$running" "$newest"
+        fi
+    fi
+    return 0
+}

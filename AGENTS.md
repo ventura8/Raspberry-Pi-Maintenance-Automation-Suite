@@ -126,6 +126,7 @@ Live logs: tee long runs under `reports/distro-logs/` when iterating on matrix/p
 1. Logical deps map to OS packages (`whiptail` → `whiptail` / `newt` / `libnewt`; mail → `msmtp` + `mailutils`/`s-nail`, without `msmtp-mta` so Debian/Arch cannot yank an existing `ssmtp` MTA mid-migration).
 1. Scripts that need packages must go through `pkg_install` / `logical_is_installed` — do not hardcode apt-only install paths in maintenance scripts.
 1. `rpi_ensure_cron_path` (sourced with this lib) seeds a cron-friendly PATH unless `MOCK_DIR` is set, so BATS `path_hiding_cmds` is not undone by re-appending `/usr/bin`.
+1. Report helpers shared by maintenance scripts live here too: `report_disk_space` (free space before/after in OS update and Docker cleanup emails), `pkg_reboot_reasons` (packages from `reboot-required.pkgs` + new kernel) and `reboot_reason_from_output` (firmware tool lines). Every scheduled reboot must print a `Reason:` under `REBOOT STATUS`.
 1. Keep `tests/component_tests_os_pkg.bats` aligned with mapping changes.
 
 ## Self-Update Invariants (`scripts/update_self.sh`)
@@ -163,7 +164,7 @@ Supported CI lanes (Pi-capable OS families; Pi 3/4 class; Pi 5 support varies up
 1. `debian:trixie` (canonical coverage gate + Raspberry Pi OS family)
 1. `ubuntu:26.04`
 1. `fedora:46`
-1. `rocky:9`
+1. `rocky:10`
 1. `archlinux:latest` (builds from a dated `archlinux:base-*` snapshot upgraded by `pacman -Syu`)
 
 Dockerfiles live under `docker/images/tests/`. Matrix orchestration: `scripts/run_docker_matrix.sh`. Adding/removing a lane requires coordinated updates to matrix script, CI workflow, Dockerfiles, and docs.

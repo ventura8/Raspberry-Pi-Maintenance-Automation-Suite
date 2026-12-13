@@ -71,6 +71,7 @@ main() {
     LOG_FILE=$(mktemp)
     PI_HOSTNAME=$(hostname)
     SUBJECT_LINE="Raspberry Pi Firmware Update Report for $PI_HOSTNAME - $(date)"
+    REBOOT_REASON=""
 
     {
         # Hardcoded separators matching text length
@@ -92,6 +93,8 @@ main() {
             # Check if the output indicates an update was successful or a reboot is required
             if echo "$UPDATE_OUTPUT" | grep -qiE "reboot|UPDATE SUCCESSFUL"; then
                 REBOOT_NEEDED=true
+                REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" "reboot|UPDATE SUCCESSFUL|UPDATE REQUIRED|CURRENT:|LATEST:" \
+                    "rpi-eeprom-update staged a bootloader/EEPROM update that is applied on reboot.")
             else
                 REBOOT_NEEDED=false
             fi
@@ -153,6 +156,9 @@ main() {
                     REBOOT_NEEDED=false
                 elif echo "$UPDATE_OUTPUT" | grep -qiE "Restarting|Must be restarted|Reboot required|Successfully installed"; then
                     REBOOT_NEEDED=true
+                    REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" \
+                        "Restarting|Must be restarted|Reboot required|Successfully installed|Upgrading|Downloading" \
+                        "fwupd installed a firmware update that needs a restart to activate.")
                 else
                     REBOOT_NEEDED=false
                 fi
@@ -172,6 +178,8 @@ main() {
         if [[ "$REBOOT_NEEDED" = true ]]; then
             _pi_echo "--- REBOOT STATUS ---"
             _pi_echo "A firmware update was applied. A reboot is required."
+            _pi_echo "Reason:"
+            printf '%s\n' "$REBOOT_REASON"
             _pi_echo "The system will reboot shortly after this report is sent."
         else
             _pi_echo "--- REBOOT STATUS ---"
