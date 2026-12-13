@@ -5,6 +5,11 @@
 
 # --- Configuration ---
 RECIPIENT_EMAIL="your_email@gmail.com"
+# Output lines quoted as the reboot reason, and the fallback when none match.
+EEPROM_REASON_REGEX="reboot|UPDATE SUCCESSFUL|UPDATE REQUIRED|update available|BOOTLOADER|VL805|CURRENT:|LATEST:"
+EEPROM_REASON_FALLBACK="rpi-eeprom-update staged a bootloader/EEPROM update that is applied on reboot."
+FWUPD_REASON_REGEX="Restarting|Must be restarted|Reboot required|Successfully installed|Upgrading|New version|Current version"
+FWUPD_REASON_FALLBACK="fwupd installed a firmware update that needs a restart to activate."
 REPORT_SEPARATOR="======================================================="
 # ---------------------
 
@@ -93,9 +98,7 @@ main() {
             # Check if the output indicates an update was successful or a reboot is required
             if echo "$UPDATE_OUTPUT" | grep -qiE "reboot|UPDATE SUCCESSFUL"; then
                 REBOOT_NEEDED=true
-                REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" \
-                    "reboot|UPDATE SUCCESSFUL|UPDATE REQUIRED|update available|BOOTLOADER|VL805|CURRENT:|LATEST:" \
-                    "rpi-eeprom-update staged a bootloader/EEPROM update that is applied on reboot.")
+                REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" "$EEPROM_REASON_REGEX" "$EEPROM_REASON_FALLBACK")
             else
                 REBOOT_NEEDED=false
             fi
@@ -157,9 +160,7 @@ main() {
                     REBOOT_NEEDED=false
                 elif echo "$UPDATE_OUTPUT" | grep -qiE "Restarting|Must be restarted|Reboot required|Successfully installed"; then
                     REBOOT_NEEDED=true
-                    REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" \
-                        "Restarting|Must be restarted|Reboot required|Successfully installed|Upgrading|New version|Current version" \
-                        "fwupd installed a firmware update that needs a restart to activate.")
+                    REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" "$FWUPD_REASON_REGEX" "$FWUPD_REASON_FALLBACK")
                 else
                     REBOOT_NEEDED=false
                 fi

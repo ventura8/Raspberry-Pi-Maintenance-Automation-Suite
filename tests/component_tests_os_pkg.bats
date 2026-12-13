@@ -252,7 +252,9 @@ EOF
 @test "os_pkg: pkg_reboot_reasons lists packages and new kernel" {
     local flag="$MOCK_DIR/reboot-required" mods="$MOCK_DIR/modules"
     rm -rf "$mods"
-    mkdir -p "$mods/0.0.1-old" "$mods/99.9.9-new"
+    local flavour
+    flavour="$(uname -r)"; flavour="${flavour##*[-.]}"
+    mkdir -p "$mods/0.0.1-old-$flavour" "$mods/99.9.9-new-$flavour" "$mods/999.0.0-otherflavourzz"
     touch "$flag"
     echo "*** System restart required ***" > "$flag"
     printf 'linux-image-arm64\nlibc6\nlinux-image-arm64\n\n' > "${flag}.pkgs"
@@ -272,13 +274,14 @@ EOF
     [[ "$output" =~ "Running kernel:" ]]
     [ "$(grep -c 'linux-image-arm64' <<< "$output")" -eq 1 ]
     [[ "$output" =~ "New kernel installed: running" ]]
-    [[ "$output" =~ "newest installed 99.9.9-new" ]]
+    [[ "$output" =~ "newest installed 99.9.9-new-" ]]
+    [[ ! "$output" =~ "otherflavourzz" ]]
 }
 
 @test "os_pkg: pkg_reboot_reasons without package list or kernel change" {
     local flag="$MOCK_DIR/reboot-required" mods="$MOCK_DIR/modules"
     rm -rf "$mods" "${flag}.pkgs"
-    mkdir -p "$mods/$(uname -r)"
+    mkdir -p "$mods/$(uname -r)" "$mods/999.0.0-otherflavourzz"
     touch "$flag"
     REBOOT_REQUIRED_FILE="$flag" REBOOT_MODULES_DIR="$mods" run pkg_reboot_reasons
     rm -rf "$mods" "$flag"

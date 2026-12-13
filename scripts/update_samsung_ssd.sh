@@ -7,6 +7,10 @@
 # --- Configuration ---
 RECIPIENT_EMAIL="your_email@gmail.com"
 SAMSUNG_VENDOR="Samsung"
+# fwupd output lines quoted as the reboot reason, and the fallback when none match.
+FWUPD_REASON_REGEX="Restarting|Must be restarted|Reboot required|Successfully installed|Upgrading|New version"
+FWUPD_REASON_FALLBACK="fwupd installed Samsung SSD firmware that activates on restart."
+ISO_REASON_FMT="  - Samsung firmware %s -> %s was flashed to %s (%s) via fumagician; it activates on restart."
 REPORT_SEPARATOR="======================================================="
 SAMSUNG_FIRMWARE_PAGE="https://semiconductor.samsung.com/consumer-storage/support/tools/"
 # Refuse plaintext HTTP, including across -L redirects, for every download.
@@ -252,9 +256,7 @@ update_via_official_iso() {
     fi
 
     local current_fw
-    CURRENT_FW_VERSION=""
     current_fw=$(sudo nvme id-ctrl "$nvme_dev" 2> /dev/null | /usr/bin/grep "fr " | awk '{print $3}' | tr -d '[:space:]')
-    CURRENT_FW_VERSION="$current_fw"
     echo "Current Firmware: $current_fw"
     echo "Latest Firmware:  $FOUND_FW_VERSION"
 
@@ -286,6 +288,7 @@ update_via_official_iso() {
 
     if extract_and_run_fumagician "$iso_path"; then
         _pi_echo "Firmware update applied successfully."
+        REBOOT_REASON=$(_pi_echof "$ISO_REASON_FMT" "${current_fw:-unknown}" "$FOUND_FW_VERSION" "$nvme_dev" "$model")
         rm -f "$iso_path"
         return 0
     else
@@ -340,9 +343,7 @@ main() {
                     elif echo "$UPDATE_OUTPUT" |
                         /usr/bin/grep -qiE "Restarting|Must be restarted|Reboot required|Successfully installed"; then
                         REBOOT_NEEDED=true
-                        REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" \
-                            "Restarting|Must be restarted|Reboot required|Successfully installed|Upgrading|New version" \
-                            "fwupd installed Samsung SSD firmware that activates on restart.")
+                        REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" "$FWUPD_REASON_REGEX" "$FWUPD_REASON_FALLBACK")
                     fi
                 else
                     _pi_echo "No updates available via LVFS."
@@ -368,9 +369,6 @@ main() {
 
                         if update_via_official_iso "$nvme_dev" "$model"; then
                             REBOOT_NEEDED=true
-                            REBOOT_REASON=$(_pi_echof \
-                                "  - Samsung firmware %s -> %s was flashed to %s (%s) via fumagician; it activates on restart." \
-                                "${CURRENT_FW_VERSION:-unknown}" "$FOUND_FW_VERSION" "$nvme_dev" "$model")
                         fi
                     else
                         _pi_echo "No Samsung SSDs detected by nvme-cli."
