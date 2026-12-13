@@ -253,8 +253,8 @@ EOF
     local flag="$MOCK_DIR/reboot-required" mods="$MOCK_DIR/modules"
     rm -rf "$mods"
     local flavour
-    flavour="$(uname -r)"; flavour="${flavour##*[-.]}"
-    mkdir -p "$mods/0.0.1-old-$flavour" "$mods/99.9.9-new-$flavour" "$mods/999.0.0-otherflavourzz"
+    flavour=$(_kernel_flavour "$(uname -r)")
+    mkdir -p "$mods/0.0.1$flavour" "$mods/99.9.9$flavour" "$mods/999.0.0-otherflavourzz" "$mods/999.0.0-cloud$flavour"
     touch "$flag"
     echo "*** System restart required ***" > "$flag"
     printf 'linux-image-arm64\nlibc6\nlinux-image-arm64\n\n' > "${flag}.pkgs"
@@ -274,8 +274,9 @@ EOF
     [[ "$output" =~ "Running kernel:" ]]
     [ "$(grep -c 'linux-image-arm64' <<< "$output")" -eq 1 ]
     [[ "$output" =~ "New kernel installed: running" ]]
-    [[ "$output" =~ "newest installed 99.9.9-new-" ]]
+    [[ "$output" =~ "newest installed 99.9.9$flavour." ]]
     [[ ! "$output" =~ "otherflavourzz" ]]
+    [[ ! "$output" =~ "999.0.0-cloud" ]]
 }
 
 @test "os_pkg: pkg_reboot_reasons without package list or kernel change" {
@@ -289,4 +290,12 @@ EOF
     [[ "$output" =~ "No package list was recorded" ]]
     [[ ! "$output" =~ "Message:" ]]
     [[ ! "$output" =~ "New kernel installed" ]]
+}
+
+@test "os_pkg: _kernel_flavour keeps the full flavour" {
+    [ "$(_kernel_flavour 6.1.0-30-amd64)" = "-amd64" ]
+    [ "$(_kernel_flavour 6.1.0-30-cloud-amd64)" = "-cloud-amd64" ]
+    [ "$(_kernel_flavour 6.12.20+rpt-rpi-2712)" = "+rpt-rpi-2712" ]
+    [ "$(_kernel_flavour 6.17.1-300.fc43.x86_64)" = ".fc43.x86_64" ]
+    [ "$(_kernel_flavour 6.17.1-arch1-1)" = "-arch1-1" ]
 }

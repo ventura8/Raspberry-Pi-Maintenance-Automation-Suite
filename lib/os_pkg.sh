@@ -392,18 +392,29 @@ _reboot_pkg_details() {
     return 0
 }
 
-# Running vs newest installed kernel of the same flavour (suffix after the last "-" or ".", e.g.
-# arm64 / v8 / 2712 / generic / x86_64), so another installed flavour (rpi-v8 next to rpi-2712)
-# is never reported as an upgrade. Also shows how long the current kernel has been up.
+# Kernel flavour: the release minus its leading numeric version/ABI ("6.1.0-30-cloud-amd64" ->
+# "-cloud-amd64", "6.12.20+rpt-rpi-2712" -> "+rpt-rpi-2712", "6.8.0-45-generic" -> "-generic").
+_kernel_flavour() {
+    printf '%s\n' "$1" | sed -E 's/^[0-9]+(\.[0-9]+)*(-[0-9]+)?//'
+    return 0
+}
+
+# Running vs newest installed kernel of exactly the same flavour, so another installed flavour
+# (rpi-v8 next to rpi-2712, cloud-amd64 next to amd64) is never reported as an upgrade.
+# Also shows how long the current kernel has been up.
 _reboot_kernel_details() {
-    local modules_dir="$1" running newest up flavour
+    local modules_dir="$1" running newest up flavour dir
     running=$(uname -r 2> /dev/null)
     up=$(uptime -p 2> /dev/null)
     _pi_echof "  - Running kernel: %s (%s)." "${running:-unknown}" "${up:-uptime unknown}"
     if [[ -n "$running" && -d "$modules_dir" ]]; then
-        flavour="${running##*[-.]}"
+        flavour=$(_kernel_flavour "$running")
         newest=$({
-            find "$modules_dir" -mindepth 1 -maxdepth 1 -type d -name "*$flavour" -printf '%f\n' 2> /dev/null
+            for dir in "$modules_dir"/*/; do
+                dir="${dir%/}"
+                dir="${dir##*/}"
+                [[ "$(_kernel_flavour "$dir")" == "$flavour" ]] && printf '%s\n' "$dir"
+            done
             printf '%s\n' "$running"
         } | sort -V | tail -n1)
         if [[ -n "$newest" && "$newest" != "$running" ]]; then
