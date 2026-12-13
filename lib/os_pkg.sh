@@ -402,8 +402,10 @@ _reboot_kernel_details() {
     _pi_echof "  - Running kernel: %s (%s)." "${running:-unknown}" "${up:-uptime unknown}"
     if [[ -n "$running" && -d "$modules_dir" ]]; then
         flavour="${running##*[-.]}"
-        newest=$({ find "$modules_dir" -mindepth 1 -maxdepth 1 -type d -name "*$flavour" -printf '%f\n' 2> /dev/null
-            printf '%s\n' "$running"; } | sort -V | tail -n1)
+        newest=$({
+            find "$modules_dir" -mindepth 1 -maxdepth 1 -type d -name "*$flavour" -printf '%f\n' 2> /dev/null
+            printf '%s\n' "$running"
+        } | sort -V | tail -n1)
         if [[ -n "$newest" && "$newest" != "$running" ]]; then
             _pi_echof "  - New kernel installed: running %s, newest installed %s." "$running" "$newest"
         fi
