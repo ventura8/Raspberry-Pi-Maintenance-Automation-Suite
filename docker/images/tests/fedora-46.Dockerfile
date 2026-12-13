@@ -16,7 +16,7 @@ RUN dnf install -y \
     msmtp-1.8.34 \
     newt-0.52.25 \
     procps-ng-4.0.7 \
-    python3-3.15.2 \
+    python3-3.15.3 \
     python3-pip-26.3 \
     s-nail-14.9.25 \
     sudo-1.9.17 \

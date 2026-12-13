@@ -218,3 +218,84 @@ EOF
 
     rm -rf "$wrap"
 }
+
+@test "os_pkg: report_disk_space prints df output with label" {
+    run report_disk_space "before update" /
+    [ "$status" -eq 0 ]
+    [[ "$output" =~ "--- Disk space before update ---" ]]
+    [[ "$output" =~ "Avail" ]]
+}
+
+@test "os_pkg: report_disk_space reports df failure without failing" {
+    printf '#!/bin/bash\nexit 1\n' > "$MOCK_DIR/df"
+    chmod +x "$MOCK_DIR/df"
+    PATH="$MOCK_DIR:$PATH" run report_disk_space "after cleanup"
+    rm -f "$MOCK_DIR/df"
+    [ "$status" -eq 0 ]
+    [[ "$output" =~ "Unable to read disk usage." ]]
+}
+
+@test "os_pkg: reboot_reason_from_output extracts matching lines" {
+    run reboot_reason_from_output $'noise\n  Successfully installed X\nRestarting device' "Successfully|Restarting" "fallback"
+    [ "$status" -eq 0 ]
+    [[ "$output" =~ "  - Successfully installed X" ]]
+    [[ "$output" =~ "  - Restarting device" ]]
+    [[ ! "$output" =~ "noise" ]]
+    [[ ! "$output" =~ "fallback" ]]
+}
+
+@test "os_pkg: reboot_reason_from_output falls back when nothing matches" {
+    run reboot_reason_from_output "nothing here" "reboot" "generic reason"
+    [ "$output" = "  - generic reason" ]
+}
+
+@test "os_pkg: pkg_reboot_reasons lists packages and new kernel" {
+    local flag="$MOCK_DIR/reboot-required" mods="$MOCK_DIR/modules"
+    rm -rf "$mods"
+    local flavour
+    flavour=$(_kernel_flavour "$(uname -r)")
+    mkdir -p "$mods/0.0.1$flavour" "$mods/99.9.9$flavour" "$mods/999.0.0-otherflavourzz" "$mods/999.0.0-cloud$flavour"
+    touch "$flag"
+    echo "*** System restart required ***" > "$flag"
+    printf 'linux-image-arm64\nlibc6\nlinux-image-arm64\n\n' > "${flag}.pkgs"
+    printf '#!/bin/bash\n[[ "$*" == *libc6* ]] && printf 2.41-12\n' > "$MOCK_DIR/dpkg-query"
+    printf '#!/bin/bash\necho "Reboot is required to fully utilize these updates."\nexit 1\n' > "$MOCK_DIR/needs-restarting"
+    chmod +x "$MOCK_DIR/dpkg-query" "$MOCK_DIR/needs-restarting"
+    PATH="$MOCK_DIR:$PATH" REBOOT_REQUIRED_FILE="$flag" REBOOT_MODULES_DIR="$mods" run pkg_reboot_reasons
+    rm -rf "$mods" "$flag" "${flag}.pkgs" "$MOCK_DIR/dpkg-query" "$MOCK_DIR/needs-restarting"
+    [[ "$output" =~ "Message: *** System restart required ***" ]]
+    [[ "$output" =~ "* libc6 (now 2.41-12)" ]]
+    [[ "$output" =~ "needs-restarting -r reports:" ]]
+    [[ "$output" =~ "Reboot is required to fully utilize" ]]
+    [ "$status" -eq 0 ]
+    [[ "$output" =~ "Reboot flag $flag raised at" ]]
+    [[ "$output" =~ "Packages that requested the reboot:" ]]
+    [[ "$output" =~ "* libc6" ]]
+    [[ "$output" =~ "Running kernel:" ]]
+    [ "$(grep -c 'linux-image-arm64' <<< "$output")" -eq 1 ]
+    [[ "$output" =~ "New kernel installed: running" ]]
+    [[ "$output" =~ "newest installed 99.9.9$flavour." ]]
+    [[ ! "$output" =~ "otherflavourzz" ]]
+    [[ ! "$output" =~ "999.0.0-cloud" ]]
+}
+
+@test "os_pkg: pkg_reboot_reasons without package list or kernel change" {
+    local flag="$MOCK_DIR/reboot-required" mods="$MOCK_DIR/modules"
+    rm -rf "$mods" "${flag}.pkgs"
+    mkdir -p "$mods/$(uname -r)" "$mods/999.0.0-otherflavourzz"
+    touch "$flag"
+    REBOOT_REQUIRED_FILE="$flag" REBOOT_MODULES_DIR="$mods" run pkg_reboot_reasons
+    rm -rf "$mods" "$flag"
+    [ "$status" -eq 0 ]
+    [[ "$output" =~ "No package list was recorded" ]]
+    [[ ! "$output" =~ "Message:" ]]
+    [[ ! "$output" =~ "New kernel installed" ]]
+}
+
+@test "os_pkg: _kernel_flavour keeps the full flavour" {
+    [ "$(_kernel_flavour 6.1.0-30-amd64)" = "-amd64" ]
+    [ "$(_kernel_flavour 6.1.0-30-cloud-amd64)" = "-cloud-amd64" ]
+    [ "$(_kernel_flavour 6.12.20+rpt-rpi-2712)" = "+rpt-rpi-2712" ]
+    [ "$(_kernel_flavour 6.17.1-300.fc43.x86_64)" = ".fc43.x86_64" ]
+    [ "$(_kernel_flavour 6.17.1-arch1-1)" = "-arch1-1" ]
+}

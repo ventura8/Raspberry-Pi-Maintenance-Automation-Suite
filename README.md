@@ -32,7 +32,8 @@ wget -qO- https://raw.githubusercontent.com/ventura8/Raspberry-Pi-Maintenance-Au
 - **Customizable Scheduling**: Interactively choose which tasks to run and when (keep defaults or set custom cron times). Space toggles checklist items; Enter confirms; Esc cancels.
 - **Re-Run Capable**: Run the installer again at any time to update scripts, reconfigure email, or change your schedule.
 - **Automated Email Reporting**: Receive detailed logs of every maintenance task via `msmtp` (preferred on every OS, paired with `mailutils` on Debian-family systems or `s-nail` on Fedora/RHEL/Rocky/Arch), with `ssmtp` as a legacy fallback when `msmtp` is unavailable or has no usable default account.
-- **Intelligent Reboot Detection**: Automatically detects when OS or Firmware updates require a system restart and schedules it safely.
+- **Intelligent Reboot Detection**: Automatically detects when OS or Firmware updates require a system restart, explains why in the report (packages that requested it, new kernel, or the firmware tool's output), and schedules it safely.
+- **Disk Space Reporting**: OS update and Docker cleanup emails show free disk space before and after the run.
 - **Full Distribution Updates**: Uses `full-upgrade` to intelligently handle kernel and firmware dependency changes for maximum stability.
 - **Modern Python Support**: Bypasses PEP 668 "Externally Managed Environment" restrictions safely for global package updates.
 - **Docker Resource Optimization**: Automatically detects and uses `buildx` if available for modern cache pruning; otherwise falls back to legacy builder cleanup.
@@ -47,7 +48,7 @@ wget -qO- https://raw.githubusercontent.com/ventura8/Raspberry-Pi-Maintenance-Au
 
 ### **1. System OS Update (`update_pi_os.sh`)**
 
-Automates the standard Raspberry Pi OS maintenance workflow. It refreshes the package list, upgrades all installed software, and removes obsolete dependencies. It uses `full-upgrade` to handle kernel dependencies and automatically detects if a reboot is required.
+Automates the standard Raspberry Pi OS maintenance workflow. It refreshes the package list, upgrades all installed software, and removes obsolete dependencies. It uses `full-upgrade` to handle kernel dependencies and automatically detects if a reboot is required, reporting why (packages from `/var/run/reboot-required.pkgs` and any newly installed kernel). Free disk space is reported before and after the upgrade.
 
 - **Commands:** native package manager upgrade (`apt-get full-upgrade` / `dnf upgrade` / `pacman -Syu`).
 
@@ -73,7 +74,7 @@ Specifically for users of the Pi-Apps community store. It uses the unified `cli-
 
 ### **5. Docker System Cleanup (`docker_cleanup.sh`)**
 
-A cleanup utility for Docker users. It reclaims disk space by removing stopped containers, unused networks, and dangling images. It includes intelligent logic to prune the build cache using the modern `buildx` plugin if installed, falling back to the standard `builder prune` if not.
+A cleanup utility for Docker users. It reclaims disk space by removing stopped containers, unused networks, and dangling images. It includes intelligent logic to prune the build cache using the modern `buildx` plugin if installed, falling back to the standard `builder prune` if not. The report shows free disk space before and after cleanup.
 
 - **Commands:** `docker system prune -f --volumes`, `docker buildx prune --force` (or `docker builder prune -f`).
 
@@ -453,7 +454,7 @@ This repository includes workspace-level Copilot customization for implementatio
 
 For release-ready GitHub description text, see:
 
-- `docs/releases/v1.1.16.md` — current example for this release (prepare with the `prepare-release` skill)
+- `docs/releases/v1.1.17.md` — current example for this release (prepare with the `prepare-release` skill)
 - Future releases: `docs/releases/vX.Y.Z.md` must match the pushed tag / root `VERSION` exactly
 
 Pushing tag `vX.Y.Z` (matching root `VERSION`, after merge to the default branch) runs

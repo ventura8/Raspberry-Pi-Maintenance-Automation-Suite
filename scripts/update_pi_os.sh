@@ -42,12 +42,18 @@ main() {
         _pi_echo "===================================================="
         echo ""
 
+        report_disk_space "before update"
+
         pkg_update_system
         echo ""
+
+        report_disk_space "after update"
 
         if [[ -f "$REBOOT_REQUIRED_FILE" ]]; then
             _pi_echo "--- REBOOT STATUS ---"
             _pi_echo "A reboot is required to finish applying updates."
+            _pi_echo "Reason:"
+            pkg_reboot_reasons
             _pi_echo "The system will reboot shortly after this report is sent."
             REBOOT_NEEDED=true
         else

@@ -1,26 +1,26 @@
-FROM rockylinux:9
+FROM rockylinux:10
 
 # Prefer a generated UTF-8 locale for predictable test environments.
 ENV LANG=en_US.UTF-8
 ENV LC_ALL=en_US.UTF-8
 
-RUN dnf install -y epel-release-9 \
+RUN dnf install -y epel-release-10 \
     && dnf install -y --allowerasing \
-    bash-5.1.8 \
-    bats-1.8.0 \
+    bash-5.2.26 \
+    bats-1.11.1 \
     bc-1.07.1 \
     ca-certificates-2026.2.92_v9.0.319 \
-    cronie-1.5.7 \
-    curl-7.76.1 \
-    git-2.52.0 \
-    glibc-langpack-en-2.34 \
+    cronie-1.7.0 \
+    curl-8.12.1 \
+    git-2.52.1 \
+    glibc-langpack-en-2.39 \
     msmtp-1.8.25 \
-    newt-0.52.21 \
-    procps-ng-3.3.17 \
-    python3-3.9.25 \
-    python3-pip-21.3.1 \
-    s-nail-14.9.22 \
-    sudo-1.9.17p2 \
+    newt-0.52.24 \
+    procps-ng-4.0.4 \
+    python3-3.12.16 \
+    python3-pip-23.3.2 \
+    s-nail-14.9.24 \
+    sudo-1.9.17 \
     && dnf clean all \
     && python3 -m pip install --no-cache-dir \
         --only-binary :all: 'lizard==1.26.1'

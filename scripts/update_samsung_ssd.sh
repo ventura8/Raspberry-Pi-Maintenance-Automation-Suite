@@ -7,6 +7,10 @@
 # --- Configuration ---
 RECIPIENT_EMAIL="your_email@gmail.com"
 SAMSUNG_VENDOR="Samsung"
+# fwupd output lines quoted as the reboot reason, and the fallback when none match.
+FWUPD_REASON_REGEX="Restarting|Must be restarted|Reboot required|Successfully installed|Upgrading|New version"
+FWUPD_REASON_FALLBACK="fwupd installed Samsung SSD firmware that activates on restart."
+ISO_REASON_FMT="  - Samsung firmware %s -> %s was flashed to %s (%s) via fumagician; it activates on restart."
 REPORT_SEPARATOR="======================================================="
 SAMSUNG_FIRMWARE_PAGE="https://semiconductor.samsung.com/consumer-storage/support/tools/"
 # Refuse plaintext HTTP, including across -L redirects, for every download.
@@ -284,6 +288,7 @@ update_via_official_iso() {
 
     if extract_and_run_fumagician "$iso_path"; then
         _pi_echo "Firmware update applied successfully."
+        REBOOT_REASON=$(_pi_echof "$ISO_REASON_FMT" "${current_fw:-unknown}" "$FOUND_FW_VERSION" "$nvme_dev" "$model")
         rm -f "$iso_path"
         return 0
     else
@@ -298,6 +303,7 @@ main() {
     HOSTNAME=$(hostname)
     SUBJECT_LINE="Samsung SSD Firmware Update Report for $HOSTNAME - $(date)"
     REBOOT_NEEDED=false
+    REBOOT_REASON=""
 
     {
         _pi_echo "$REPORT_SEPARATOR"
@@ -337,6 +343,7 @@ main() {
                     elif echo "$UPDATE_OUTPUT" |
                         /usr/bin/grep -qiE "Restarting|Must be restarted|Reboot required|Successfully installed"; then
                         REBOOT_NEEDED=true
+                        REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" "$FWUPD_REASON_REGEX" "$FWUPD_REASON_FALLBACK")
                     fi
                 else
                     _pi_echo "No updates available via LVFS."
@@ -378,6 +385,8 @@ main() {
         if [[ "$REBOOT_NEEDED" = true ]]; then
             _pi_echo "--- REBOOT STATUS ---"
             _pi_echo "A firmware update was applied. A reboot is required."
+            _pi_echo "Reason:"
+            printf '%s\n' "$REBOOT_REASON"
             _pi_echo "The system will reboot shortly after this report is sent."
         else
             _pi_echo "--- REBOOT STATUS ---"
