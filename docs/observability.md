@@ -58,6 +58,8 @@ The project's [Raspberry Pi maintenance dashboard](https://telemetry.betterstack
 
 Live verification on 21 December 2026 confirmed both Logs delivery and a grouped Errors event in application `3006546`, team `657889`. After configuring extraction, four synthetic `test` runs across `update_pi_os` and `docker_cleanup` produced the expected four runs, two failures, 50% failure rate, 3.5-second average, and 5-second maximum. All seven dashboard queries were executed successfully against those extracted events before charts were created. Production had no runs in the verification window, so the production view is expected to remain empty until an installation runs a maintenance task with reporting enabled. These synthetic checks verify protocol interoperability, not real package updates or firmware flashing.
 
+A follow-up check loaded the bundled defaults in a disposable container with no telemetry configuration file, enabled only synthetic `test` attribution in the test process, and verified the resulting `v1.2.0` summary and grouped error independently. Persistent and environment opt-outs are covered by 18 deterministic tests; routine CI runs explicitly disable real delivery.
+
 For release verification, check both destinations independently, validate version/environment attribution, and resolve synthetic Errors patterns after inspection. Keep alert conditions restricted to `production`; a useful starting condition is more than zero failed runs within five minutes, routed through the deployment owner's established escalation policy. No additional notification recipients or monitors are created by this integration.
 
 ## Lessons reused from related projects
