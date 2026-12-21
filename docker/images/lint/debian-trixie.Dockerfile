@@ -17,10 +17,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Pinned hadolint + actionlint, both verified natively by ADD --checksum
 # against the publishers' own release checksums.
-ARG HADOLINT_VERSION=v2.16.1
+ARG HADOLINT_VERSION=v2.17.0
 ARG ACTIONLINT_VERSION=1.7.12
 ADD --checksum=sha256:\
-a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244 \
+f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3 \
 "https://github.com/hadolint/hadolint/releases/download\
 /${HADOLINT_VERSION}/hadolint-linux-x86_64" \
     /usr/local/bin/hadolint
@@ -36,7 +36,7 @@ RUN chmod +x /usr/local/bin/hadolint \
     && rm -f /tmp/actionlint.tar.gz \
     && python3 -m pip install --break-system-packages --no-cache-dir \
         --only-binary :all: \
-        'mdformat==1.0.0' 'mdformat-gfm==1.0.0' 'lizard==1.26.1'
+        'mdformat==1.0.0' 'mdformat-gfm==1.0.0' 'lizard==1.26.2'
 
 WORKDIR /workspace
 # Narrow copy: lint-in-docker.sh bind-mounts the repo over /workspace, so

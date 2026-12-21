@@ -16,6 +16,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  optional-web-ui:
+    name: Optional local dashboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Validate optional dashboard
+        run: |
+          python3 -m venv /tmp/pi-webui
+          /tmp/pi-webui/bin/pip install -r webui/requirements-dev.txt
+          /tmp/pi-webui/bin/coverage run --rcfile=webui/.coveragerc -m unittest webui.test_core webui.test_http -v
+          /tmp/pi-webui/bin/coverage report --rcfile=webui/.coveragerc --include=webui/app.py
+          /tmp/pi-webui/bin/coverage report --rcfile=webui/.coveragerc --include=webui/core.py
+          /tmp/pi-webui/bin/coverage xml --rcfile=webui/.coveragerc
+      - name: Upload dashboard coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: webui-coverage
+          path: reports/webui-coverage.xml
+          if-no-files-found: error
+
   lint-docker:
     name: Linting (Docker)
     runs-on: ubuntu-latest
@@ -70,7 +91,7 @@ jobs:
 
   sonarqube:
     name: SonarQube Cloud
-    needs: [lint-docker, coverage-gate]
+    needs: [lint-docker, coverage-gate, optional-web-ui]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -89,6 +110,13 @@ jobs:
         with:
           name: coverage-gate
 
+      - name: Download dashboard coverage
+        if: env.SONAR_TOKEN != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: webui-coverage
+          path: reports
+
       - name: Verify Sonar coverage report
         if: env.SONAR_TOKEN != ''
         run: test -s coverage/sonar-coverage.xml
@@ -99,7 +127,7 @@ jobs:
       # and Automatic Analysis cannot import coverage.
       - name: SonarQube Cloud scan
         if: env.SONAR_TOKEN != ''
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16  # v8.5.1
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079  # v9.0.0
 
   distro-tests:
     name: Distro (${{ matrix.image }})

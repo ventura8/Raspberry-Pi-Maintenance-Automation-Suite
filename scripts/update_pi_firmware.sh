@@ -25,6 +25,8 @@ if [[ -f "$_RPI_HERE/lib/os_pkg.sh" ]]; then
     source "$_RPI_HERE/lib/mail_send.sh"
     # shellcheck source=../lib/ui_msg.sh
     source "$_RPI_HERE/lib/ui_msg.sh"
+    # shellcheck source=../lib/telemetry.sh
+    source "$_RPI_HERE/lib/telemetry.sh"
 elif [[ -f "$_RPI_HERE/../lib/os_pkg.sh" ]]; then
     # shellcheck source=../lib/os_pkg.sh
     source "$_RPI_HERE/../lib/os_pkg.sh"
@@ -32,6 +34,8 @@ elif [[ -f "$_RPI_HERE/../lib/os_pkg.sh" ]]; then
     source "$_RPI_HERE/../lib/mail_send.sh"
     # shellcheck source=../lib/ui_msg.sh
     source "$_RPI_HERE/../lib/ui_msg.sh"
+    # shellcheck source=../lib/telemetry.sh
+    source "$_RPI_HERE/../lib/telemetry.sh"
 fi
 
 # --- Dependency Management ---
@@ -63,6 +67,7 @@ check_and_install_dependencies() {
         if pkg_install "${missing_logical[@]}"; then
             _pi_echo "Dependencies installed successfully."
         else
+            pi_task_failed install 1
             _pi_echo "Warning: Some dependencies may have failed to install."
         fi
     else
@@ -73,7 +78,8 @@ check_and_install_dependencies() {
 }
 
 main() {
-    LOG_FILE=$(mktemp)
+    pi_task_begin update_pi_firmware "$_RPI_HERE"
+    LOG_FILE=$(mktemp) || return 1
     PI_HOSTNAME=$(hostname)
     SUBJECT_LINE="Raspberry Pi Firmware Update Report for $PI_HOSTNAME - $(date)"
     REBOOT_REASON=""
@@ -91,12 +97,14 @@ main() {
         if command -v rpi-eeprom-update > /dev/null 2>&1; then
             _pi_echo "--- Running 'sudo rpi-eeprom-update -a' ---"
             # The -a flag applies updates automatically if available
-            UPDATE_OUTPUT=$(sudo rpi-eeprom-update -a 2>&1)
+            EEPROM_RC=0
+            UPDATE_OUTPUT=$(sudo rpi-eeprom-update -a 2>&1) || EEPROM_RC=$?
+            [[ "$EEPROM_RC" -eq 0 ]] || pi_task_failed firmware_update "$EEPROM_RC"
             echo "$UPDATE_OUTPUT"
             echo ""
 
             # Check if the output indicates an update was successful or a reboot is required
-            if echo "$UPDATE_OUTPUT" | grep -qiE "reboot|UPDATE SUCCESSFUL"; then
+            if [[ "$EEPROM_RC" -eq 0 ]] && echo "$UPDATE_OUTPUT" | grep -qiE "reboot|UPDATE SUCCESSFUL"; then
                 REBOOT_NEEDED=true
                 REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" "$EEPROM_REASON_REGEX" "$EEPROM_REASON_FALLBACK")
             else
@@ -107,7 +115,7 @@ main() {
             _pi_echo "--- Running 'fwupdmgr' ---"
             # Refresh metadata
             _pi_echo "Refreshing metadata..."
-            sudo fwupdmgr refresh --force 2>&1
+            sudo fwupdmgr refresh --force 2>&1 || pi_task_failed download "$?"
 
             # Newer fwupd uses get-upgrades; keep get-updates as compatibility fallback.
             # fwupd exits 2 (FWUPD_EXIT_CODE_NOTHING_TO_DO) when every device is up to date:
@@ -157,6 +165,7 @@ main() {
                 # We'll look for keywords indicating success and need for restart.
                 if [[ "$FWUPD_UPDATE_RC" -ne 0 ]]; then
                     _pi_echof "ERROR: 'fwupdmgr update' failed (exit code %s). Firmware was NOT updated." "$FWUPD_UPDATE_RC"
+                    pi_task_failed firmware_update "$FWUPD_UPDATE_RC"
                     REBOOT_NEEDED=false
                 elif echo "$UPDATE_OUTPUT" | grep -qiE "Restarting|Must be restarted|Reboot required|Successfully installed"; then
                     REBOOT_NEEDED=true
@@ -165,6 +174,7 @@ main() {
                     REBOOT_NEEDED=false
                 fi
             elif [[ "$FWUPD_CHECK_OK" = false ]]; then
+                pi_task_failed firmware_update "$FWUPD_LIST_RC"
                 _pi_echo "fwupdmgr failed to query update availability. Skipping firmware apply step."
                 REBOOT_NEEDED=false
             else
@@ -173,6 +183,7 @@ main() {
             fi
             echo ""
         else
+            pi_task_failed install 1
             _pi_echo "No supported firmware update tool found (rpi-eeprom-update or fwupdmgr)."
             REBOOT_NEEDED=false
         fi
@@ -193,23 +204,29 @@ main() {
         _pi_echo "$REPORT_SEPARATOR"
     } > "$LOG_FILE"
 
+    # Console output supports the optional local dashboard; installed cron redirects it.
+    cat "$LOG_FILE"
+
     if ! declare -F send_mail > /dev/null 2>&1; then
         echo "ERROR: mail helper (lib/mail_send.sh) is not available" >&2
         return 1
     fi
     if ! send_mail "$RECIPIENT_EMAIL" "$SUBJECT_LINE" "Raspberry Pi Firmware" "$LOG_FILE"; then
+        pi_task_failed mail 1
         echo "WARNING: failed to deliver email notification" >&2
     fi
     # --- Final Action ---
     if [[ "$REBOOT_NEEDED" = true ]]; then
         rm "$LOG_FILE"
-        sudo shutdown -r +1 "Firmware update requires a reboot. Rebooting in 1 minute."
+        sudo shutdown -r +1 "Firmware update requires a reboot. Rebooting in 1 minute." || pi_task_failed maintenance "$?"
     else
         rm "$LOG_FILE"
     fi
-    return
+
+    return "$RPI_TASK_RC"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    trap 'pi_telemetry_finish "$?"' EXIT
     main "$@"
 fi

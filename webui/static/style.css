@@ -1,0 +1,11 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101923; color: #eef4fa; }
+main { max-width: 900px; margin: 3rem auto; padding: 0 1.5rem; }
+h1 { font-size: 2.8rem; } h2 { font-size: 1.25rem; }
+section { border: 1px solid #405065; border-radius: 12px; padding: 1.5rem; margin: 1rem 0; }
+button { padding: .8rem 1rem; margin: .3rem; background: #b7efd1; color: #10251c; border: 0; border-radius: 5px; cursor: pointer; }
+button:disabled { opacity: .5; cursor: wait; } button:focus-visible { outline: 3px solid white; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 28rem; overflow: auto; line-height: 1.6; }
+#notice { color: #b7efd1; }
+
+.success { color: #a4efb7; } .failure { color: #ff9a9a; }
+select { margin: .5rem; padding: .4rem; }

@@ -89,3 +89,7 @@ The suite includes a self-healing capability (`scripts/update_self.sh`) that ens
 - [Development & Standards](docs/development_standards.md)
 - [Release Notes (GitHub description)](docs/releases/v1.1.13.md) — prepare via `.agents/skills/prepare-release`; published automatically by `.github/workflows/release.yml` when the matching tag is pushed
 - [Prompt Templates for Chat Workflows](.github/prompts/README.md)
+
+## Optional observability and dashboard
+
+`lib/telemetry.sh` supplies opt-in Better Stack task reporting. Keep secrets in the root-owned `/etc/pi-maintenance/telemetry.conf`, never in the repository. See [observability](docs/observability.md) and [local dashboard](webui/README.md). Run `tests/component_tests_telemetry.bats` within the normal suite and the optional web UI tests in its isolated environment. All maintenance failures must preserve the first failing exit status after report delivery and cleanup. Release notes: [v1.2.0](docs/releases/v1.2.0.md).

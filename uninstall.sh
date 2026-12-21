@@ -105,7 +105,7 @@ _cron_script_dir() {
 # Names the installer creates inside lib/.
 _is_suite_lib_name() {
     case "$1" in
-        os_pkg.sh | mail_send.sh | ui_msg.sh | .rpi-install.* | *.rpi-new.*) return 0 ;;
+        os_pkg.sh | mail_send.sh | ui_msg.sh | telemetry.sh | .rpi-install.* | *.rpi-new.*) return 0 ;;
         *) ;;
     esac
     return 1

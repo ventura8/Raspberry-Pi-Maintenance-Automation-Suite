@@ -1087,7 +1087,7 @@ download_scripts() {
 
     # Shared libraries used by maintenance scripts (apt/dnf/pacman + mail + UI helpers)
     local lib_file lib_src
-    for lib_file in os_pkg.sh mail_send.sh ui_msg.sh; do
+    for lib_file in os_pkg.sh mail_send.sh ui_msg.sh telemetry.sh; do
         lib_src=""
         if [[ -n "$_INSTALL_ROOT" ]] && [[ -f "$_INSTALL_ROOT/lib/$lib_file" ]]; then
             lib_src=$(_install_src_trusted "$_INSTALL_ROOT/lib/$lib_file") || lib_src=""
@@ -1106,6 +1106,9 @@ download_scripts() {
             fi
         fi
     done
+
+    # Never publish scripts requiring a helper that failed to install.
+    [[ "$failed" -eq 0 ]] || return 1
 
     for i in {1..7}; do
         local script="${SCRIPTS[$i]}"
@@ -1126,7 +1129,9 @@ download_scripts() {
     else
         _pi_echo "Scripts updated."
     fi
-    write_installed_version || failed=1
+    if [[ "$failed" -eq 0 ]]; then
+        write_installed_version || failed=1
+    fi
     sleep 1
     return "$failed"
 }
@@ -1169,7 +1174,7 @@ _is_suite_lib_dir() {
     for entry in "$dir"/* "$dir"/.[!.]*; do
         [[ -e "$entry" ]] || continue
         case "${entry##*/}" in
-            os_pkg.sh | mail_send.sh | ui_msg.sh | .rpi-install.* | *.rpi-new.*) ;;
+            os_pkg.sh | mail_send.sh | ui_msg.sh | telemetry.sh | .rpi-install.* | *.rpi-new.*) ;;
             *) return 1 ;;
         esac
     done

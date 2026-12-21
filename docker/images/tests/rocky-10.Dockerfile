@@ -23,7 +23,7 @@ RUN dnf install -y epel-release-10 \
     sudo-1.9.17 \
     && dnf clean all \
     && python3 -m pip install --no-cache-dir \
-        --only-binary :all: 'lizard==1.26.1'
+        --only-binary :all: 'lizard==1.26.2'
 
 COPY docker/images/tests/scripts/common.sh /tmp/common.sh
 ARG CI_UID=1000

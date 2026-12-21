@@ -454,7 +454,7 @@ This repository includes workspace-level Copilot customization for implementatio
 
 For release-ready GitHub description text, see:
 
-- `docs/releases/v1.1.17.md` — current example for this release (prepare with the `prepare-release` skill)
+- `docs/releases/v1.2.0.md` — current example for this release (prepare with the `prepare-release` skill)
 - Future releases: `docs/releases/vX.Y.Z.md` must match the pushed tag / root `VERSION` exactly
 
 Pushing tag `vX.Y.Z` (matching root `VERSION`, after merge to the default branch) runs
@@ -504,3 +504,11 @@ MAILTO="your_email@gmail.com"
 - **Permission Denied:** Ensure you are running system update scripts as root (via cron or sudo). Note that `update_pi_apps.sh` should **not** run as root.
 - **Authorization Failed:** If you receive a "535 5.7.8" error, double-check your App Password and ensure 2-Step Verification is active on your Google account.
 - **Log Check:** Check `/var/log/syslog` for detailed SSMTP error messages.
+
+## Optional monitoring and local dashboard
+
+[Better Stack monitoring](docs/observability.md) provides opt-in maintenance errors and aggregate task analytics. Configure your own ingestion credentials in a protected system file; no telemetry is sent by default. Maintenance failures now retain a nonzero exit status even when email and cleanup succeed.
+
+The optional [local dashboard](webui/README.md) runs as a normal user on loopback, displays status and logs, and starts fixed maintenance tasks. Cron and the Bash installer remain authoritative.
+
+See [v1.2.0 release notes](docs/releases/v1.2.0.md) and the [dependency audit](docs/dependency-updates.md).

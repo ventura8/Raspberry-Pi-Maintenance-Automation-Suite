@@ -228,3 +228,10 @@ docker run --rm fedora:46 bash -c 'dnf install -y -q curl procps >/dev/null && r
 1. **Markdown docs and agent skills/instructions updated in the same change** (never defer).
 1. On versioned release branches: `prepare-release` wrote `docs/releases/vX.Y.Z.md`; amend HEAD title/body only after explicit confirmation.
 1. After merge to the default branch, pushing tag `vX.Y.Z` (matching `VERSION`) lets `release.yml` publish the GitHub Release from that notes file.
+
+## Observability and optional web UI
+
+- `lib/telemetry.sh` is opt-in, reads only a root-owned literal configuration, and never uploads raw logs, command arguments, addresses or hostnames. Success summaries go to Logs; only failures go to Errors. Preserve bounded delivery and task exit status.
+- Install, migration and uninstall helper allowlists include `telemetry.sh`. Keep `tests/component_tests_telemetry.bats` in the coverage gate.
+- `webui/` is optional and must remain loopback-only, run as a normal user, enforce browser request protections and use fixed protected script paths. It must not change cron or handle monitoring/mail credentials. Run its unit and HTTP tests before release.
+- See [observability](docs/observability.md), [dashboard setup](webui/README.md) and [dependency audit](docs/dependency-updates.md).

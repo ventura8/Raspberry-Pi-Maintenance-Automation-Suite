@@ -825,10 +825,10 @@ EOF
 
 @test "Samsung SSD: LVFS No Updates" {
     # MOCK_FWUPD_DEVICES ensures detection succeeds
-    # Mock fwupdmgr to return 1 for get-updates
+    # fwupd uses exit 2 for a successful query with nothing to update.
     cat << 'EOF' > "$MOCK_DIR/fwupdmgr"
 #!/bin/bash
-if [[ "$1" == "get-updates" ]]; then exit 1; fi # No updates
+if [[ "$1" == "get-updates" ]]; then exit 2; fi # No updates
 exit 0
 EOF
     chmod +x "$MOCK_DIR/fwupdmgr"
@@ -896,4 +896,84 @@ EOF2
     echo "$output" | grep -q "ERROR: 'fwupdmgr update' failed (exit code 1). Firmware was NOT updated."
     echo "$output" | grep -q "No firmware update was applied or no reboot is required"
     ! echo "$output" | grep -q "A firmware update was applied"
+}
+
+@test "Samsung SSD: failed LVFS query is an error while nothing-to-do is success" {
+    for query_rc in 2 7; do
+        run env QUERY_RC="$query_rc" TEST_MODE=true MOCK_FWUPD_DEVICES='Samsung SSD' bash -c '
+            source ./scripts/update_samsung_ssd.sh
+            check_and_install_dependencies() { :; }
+            sudo() {
+                case "$2" in
+                    get-updates) echo "Samsung SSD: no upgrades"; return "$QUERY_RC" ;;
+                    refresh) return 0 ;;
+                    *) echo UNEXPECTED_APPLY; return 0 ;;
+                esac
+            }
+            send_mail() { cat "$4"; }
+            main
+        '
+        if [ "$query_rc" -eq 2 ]; then [ "$status" -eq 0 ]; else [ "$status" -eq 7 ]; fi
+        [[ "$output" != *UNEXPECTED_APPLY* ]]
+    done
+}
+
+@test "Samsung SSD: NVMe device enumeration failure returns failure" {
+    run env TEST_MODE=true MOCK_FWUPD_DEVICES=Other bash -c '
+        source ./scripts/update_samsung_ssd.sh
+        check_and_install_dependencies() { :; }
+        sudo() { return 9; }
+        send_mail() { cat "$4"; }
+        main
+    '
+    [ "$status" -eq 9 ]
+    [[ "$output" == *"Failed to query NVMe devices"* ]]
+}
+
+@test "Samsung SSD: ISO outcomes distinguish update, already-current, and failure" {
+    for iso_rc in 0 2 7; do
+        run env ISO_RC="$iso_rc" TEST_MODE=true MOCK_FWUPD_DEVICES=Other bash -c '
+            source ./scripts/update_samsung_ssd.sh
+            check_and_install_dependencies() { :; }
+            sudo() {
+                if [[ "$1" == nvme ]]; then echo "/dev/nvme0n1 SERIAL Samsung SSD"; else echo REBOOT; fi
+            }
+            update_via_official_iso() { return "$ISO_RC"; }
+            send_mail() { cat "$4"; }
+            main
+        '
+        if [ "$iso_rc" -eq 7 ]; then [ "$status" -eq 7 ]; else [ "$status" -eq 0 ]; fi
+        if [ "$iso_rc" -eq 0 ]; then [[ "$output" == *REBOOT* ]]; else [[ "$output" != *$'\nREBOOT'* ]]; fi
+    done
+}
+
+@test "Samsung SSD: failed shutdown is retained as task failure" {
+    run env TEST_MODE=true MOCK_FWUPD_DEVICES=Other bash -c '
+        source ./scripts/update_samsung_ssd.sh
+        check_and_install_dependencies() { :; }
+        sudo() {
+            if [[ "$1" == nvme ]]; then echo "/dev/nvme0n1 SERIAL Samsung SSD"; else return 8; fi
+        }
+        update_via_official_iso() { return 0; }
+        send_mail() { :; }
+        main
+    '
+    [ "$status" -eq 8 ]
+}
+
+@test "Samsung SSD: fumagician failure text cannot claim success or request reboot" {
+    run env TEST_MODE=false bash -c '
+        source ./scripts/update_samsung_ssd.sh
+        sudo() {
+            if [[ "$1" == mount ]]; then touch "$5/initrd"; fi
+            return 0
+        }
+        file() { echo gzip; }
+        gzip() { :; }
+        cpio() { touch fumagician; }
+        timeout() { echo "Firmware not updated; reboot failed"; return 8; }
+        extract_and_run_fumagician /tmp/mock.iso
+    '
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Firmware not updated"* ]]
 }

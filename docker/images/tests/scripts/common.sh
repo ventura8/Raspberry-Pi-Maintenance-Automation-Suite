@@ -48,7 +48,7 @@ prepare_mail_dirs() {
 }
 
 install_kcov_from_source() {
-    local version="${1:-v43}"
+    local version="${1:-v44}"
     git clone --depth 1 --branch "$version" https://github.com/SimonKagstrom/kcov.git /tmp/kcov
     cmake -S /tmp/kcov -B /tmp/kcov/build
     cmake --build /tmp/kcov/build

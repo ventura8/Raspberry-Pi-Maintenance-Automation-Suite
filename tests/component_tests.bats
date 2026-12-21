@@ -907,3 +907,52 @@ EOF
     run bash -c "export PATH=$MOCK_DIR:\$PATH; ./scripts/update_pi_firmware.sh"
     [[ "$output" =~ "failed to query update availability" ]]
 }
+
+@test "Component: OS failure survives successful email and cleanup" {
+    run bash -c '
+        source ./scripts/update_pi_os.sh
+        pkg_update_system() { return 23; }
+        send_mail() { cat "$4"; }
+        main
+    '
+    [ "$status" -eq 23 ]
+    [[ "$output" == *"Maintenance Finished"* ]]
+}
+
+@test "Component: package refresh failure stops upgrade" {
+    run bash -c '
+        source ./lib/os_pkg.sh
+        detect_os_family() { echo debian; }
+        sudo() { echo "called $*"; return 42; }
+        pkg_update_system
+    '
+    [ "$status" -eq 42 ]
+    [[ "$output" != *"full-upgrade"* ]]
+}
+
+@test "Component: missing telemetry download preserves installed scripts and version" {
+    run bash -c '
+        source ./tests/helpers/install_test_paths.sh
+        _install_atomic_mv() { [[ "$2" != */telemetry.sh ]]; }
+        _install_atomic_curl() {
+            [[ "$1" != */telemetry.sh ]] || return 1
+            [[ "$1" != */scripts/* ]] || echo SCRIPT_REPLACED
+        }
+        write_installed_version() { echo VERSION_REPLACED; }
+        download_scripts
+    '
+    [ "$status" -ne 0 ]
+    [[ "$output" != *"SCRIPT_REPLACED"* ]]
+    [[ "$output" != *"VERSION_REPLACED"* ]]
+}
+
+@test "Component: temporary log failure prevents maintenance" {
+    run bash -c '
+        source ./scripts/update_pi_os.sh
+        mktemp() { return 1; }
+        pkg_update_system() { echo UPDATE_RAN; }
+        main
+    '
+    [ "$status" -eq 1 ]
+    [[ "$output" != *"UPDATE_RAN"* ]]
+}

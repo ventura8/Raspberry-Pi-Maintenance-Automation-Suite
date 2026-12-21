@@ -1,0 +1,12 @@
+[Unit]
+Description=Local Pi Maintenance dashboard
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Raspberry-Pi-Maintenance-Automation-Suite
+ExecStart=%h/Raspberry-Pi-Maintenance-Automation-Suite/.venv-webui/bin/python -m webui.app
+Restart=on-failure
+UMask=0077
+
+[Install]
+WantedBy=default.target
