@@ -327,3 +327,28 @@ source ./install.sh; echo \"\$MSMTP_CONF \$SSMTP_CONF \$REVALIASES\""
     [[ "$output" =~ "Invalid email format" ]]
     [[ ! "$output" =~ "Installation Complete!" ]]
 }
+
+@test "Install: all fresh paths abort before scheduling after failed downloads" {
+    local entry
+    for entry in run_fresh_install_matrix _run_fresh_install_text_after_deps run_fresh_install_whiptail; do
+        run bash -c '
+            source "$1"
+            MATRIX_EMAIL=test@example.com MATRIX_PASS=test
+            check_dependencies() { :; }
+            save_email_configuration() { :; }
+            configure_email_text() { :; }
+            configure_email_whiptail() { :; }
+            wt_yesno() { return 0; }
+            download_scripts() { return 7; }
+            _enable_default_fresh_tasks() { echo UNEXPECTED_SCHEDULE; }
+            _enable_selected_fresh_tasks_text() { echo UNEXPECTED_SCHEDULE; }
+            _enable_selected_fresh_tasks_whiptail() { echo UNEXPECTED_SCHEDULE; }
+            main_menu_text() { echo UNEXPECTED_MENU; }
+            main_menu_whiptail() { echo UNEXPECTED_MENU; }
+            "$2"
+        ' _ "$BATS_TEST_DIRNAME/helpers/install_test_paths.sh" "$entry"
+        [ "$status" -eq 1 ]
+        [[ "$output" != *UNEXPECTED_* ]]
+        [[ "$output" != *"Installation Complete!"* ]]
+    done
+}

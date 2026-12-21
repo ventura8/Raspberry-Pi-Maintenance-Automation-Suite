@@ -4,7 +4,7 @@ This opt-in dashboard provides system model, OS, uptime, disk space, optional Do
 
 ## Setup
 
-Requires Linux and Python 3.11 or newer. Install the suite first using its documented installer so maintenance scripts live in the protected `/usr/local/lib/pi-maintenance` tree. From your repository checkout, as your normal user:
+Requires Linux and Python 3.11 or newer. Install or update the suite to v1.2.0 or newer first using its documented installer so maintenance scripts live in the protected `/usr/local/lib/pi-maintenance` tree and preserve failures in their exit status. Verify `cat /usr/local/lib/pi-maintenance/.version` before relying on dashboard results; launching the UI does not update installed scripts. From your repository checkout, as your normal user:
 
 ```bash
 python3 -m venv .venv-webui
@@ -12,7 +12,7 @@ python3 -m venv .venv-webui
 .venv-webui/bin/python -m webui.app
 ```
 
-Open <http://127.0.0.1:8765>. Use that exact address. The origin allowlist uses the complete literal loopback URL; HTTP is confined to the local host, and remote access uses the SSH tunnel below. The launcher binds loopback and disables proxy headers; the application rejects non-loopback clients and other Host/Origin values. POST requests also require a same-origin custom header. Do not expose it through a proxy, bind another interface, or run multiple workers. It has no remote authentication and trusts local users.
+Open <http://127.0.0.1:8765>. Use that exact address. The origin allowlist uses the complete literal loopback URL; HTTP is confined to the local host, and remote access uses the SSH tunnel below. The launcher binds loopback and disables proxy headers; the application rejects non-loopback clients and other Host/Origin values. POST requests also require a same-origin custom header. Do not expose it through a proxy, bind another interface, or run multiple workers. It has no remote authentication and trusts local users. Any local account can invoke its fixed tasks using the dashboard account’s sudo permissions; browser protections do not authenticate local callers. Enable it only on a host where all local users are trusted with those maintenance operations.
 
 The OS, firmware, pip and Docker buttons execute their fixed installed scripts with `/usr/bin/sudo -n`. If your account lacks suitable noninteractive sudo authorization, the job fails and its output explains the error. This UI never modifies sudoers. Review any administrator-managed authorization carefully: maintenance scripts update software, prune Docker data and may reboot. Pi-Apps executes directly as the normal user. Pi pip and Pi-Apps are disabled on non-Pi systems in both the UI and backend; non-Pi firmware updates remain available. Docker usage is queried without sudo with a 0.5-second timeout; inaccessible Docker is shown as unavailable. The server refuses to run as root. No submitted value becomes a command or shell expression, and writable or symlinked installed script paths are refused.
 

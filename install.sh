@@ -1859,7 +1859,7 @@ run_fresh_install_matrix() {
     echo ""
     check_dependencies
     save_email_configuration "$email" "$pass" || return 1
-    download_scripts
+    download_scripts || return 1
     _enable_default_fresh_tasks
     echo ""
     _pi_echo "Installation Complete!"
@@ -1872,7 +1872,7 @@ _run_fresh_install_text_after_deps() {
     _pi_echo "This wizard will set up your email and default schedules."
     echo ""
     configure_email_text
-    download_scripts
+    download_scripts || return 1
     _enable_selected_fresh_tasks_text
     echo ""
     _pi_echo "Installation Complete!"
@@ -1938,7 +1938,7 @@ run_fresh_install_whiptail() {
     }
 
     _pi_echo "[3/4] Downloading scripts..."
-    download_scripts
+    download_scripts || return 1
 
     _pi_echo "[4/4] Task selection..."
     _enable_selected_fresh_tasks_whiptail || {
