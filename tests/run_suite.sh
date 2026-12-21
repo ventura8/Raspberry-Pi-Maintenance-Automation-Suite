@@ -369,7 +369,13 @@ if [[ "$COVERAGE_ENABLED" = "1" ]]; then
             "$COVERAGE_OUTPUT_DIR/install_phase3_edge_cases" \
             "$COVERAGE_OUTPUT_DIR/uninstall"
     elif [[ "$MODE" = "maintenance" ]]; then
-        cp -r "$COVERAGE_OUTPUT_DIR/component_tests/"* "$HTML_REPORT_DIR/"
+        kcov --merge "$HTML_REPORT_DIR" \
+            "$COVERAGE_OUTPUT_DIR/component_tests" \
+            "$COVERAGE_OUTPUT_DIR/component_tests_samsung" \
+            "$COVERAGE_OUTPUT_DIR/component_tests_self_update" \
+            "$COVERAGE_OUTPUT_DIR/component_tests_os_pkg" \
+            "$COVERAGE_OUTPUT_DIR/component_tests_telemetry" \
+            "$COVERAGE_OUTPUT_DIR/component_tests_failure_status"
     else
         kcov --merge "$HTML_REPORT_DIR" \
             "$COVERAGE_OUTPUT_DIR/install_coverage_driver" \

@@ -95,3 +95,5 @@ ______________________________________________________________________
 Maintenance entry points initialize task reporting and finish through an EXIT handler. Explicit operation failures record the first nonzero status, retained after email and cleanup. The optional telemetry helper emits a summary and at most one grouped error per run; network failures cannot replace the maintenance result. Package refresh/upgrade failures stop that package-manager sequence. See [observability](observability.md).
 
 Reports are also written to stdout for dashboard capture; installed cron redirects remain quiet. Failed EEPROM/flashing operations cannot trigger a reboot just because their diagnostic text mentions one. A failed helper download stops installer publication before dependent scripts are replaced.
+
+Samsung LVFS metadata refresh accepts fwupd status 2 (already fresh) as a healthy no-op while preserving other refresh failures. Maintenance-only coverage merges every component suite, including telemetry and failure-status cases, before producing the report.

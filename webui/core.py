@@ -15,13 +15,14 @@ INSTALL = Path('/usr/local/lib/pi-maintenance')
 TASKS = {'os-update': 'update_pi_os.sh', 'firmware-update': 'update_pi_firmware.sh',
          'pip-update': 'update_pip.sh', 'docker-cleanup': 'docker_cleanup.sh', 'pi-apps-update': 'update_pi_apps.sh'}
 AUTHORITY = '127.0.0.1:8765'
+ORIGIN = 'http://127.0.0.1:8765'
 
 
 def valid_request(host, origin, client, method, header):
     return (host == AUTHORITY and client == '127.0.0.1'
-            and origin in (None, 'http://' + AUTHORITY)
+            and origin in (None, ORIGIN)
             and (method in ('GET', 'HEAD') or
-                 (origin == 'http://' + AUTHORITY and header == '1')))
+                 (origin == ORIGIN and header == '1')))
 
 
 def trusted_script(path):
@@ -36,7 +37,7 @@ def trusted_script(path):
 
 def read_text(path, fallback='Unavailable'):
     try:
-        return Path(path).read_text()[:4096].strip('\x00\n')
+        return Path(path).read_text(encoding='utf-8')[:4096].strip('\x00\n')
     except (OSError, UnicodeError):
         return fallback
 
@@ -50,7 +51,7 @@ def is_pi():
 def docker_usage():
     try:
         result = subprocess.run(['/usr/bin/docker', 'system', 'df'], stdin=subprocess.DEVNULL,
-                                capture_output=True, text=True, timeout=0.5,
+                                capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=0.5,
                                 env={'PATH': '/usr/bin:/bin', 'HOME': str(Path.home())})
         return result.stdout[:4096] if result.returncode == 0 else None
     except (OSError, subprocess.TimeoutExpired):
@@ -81,7 +82,7 @@ class StateStore:
         self.prepare()
         descriptor, temporary = tempfile.mkstemp(dir=self.directory)
         try:
-            with os.fdopen(descriptor, 'w') as stream:
+            with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
                 stream.write(text)
             os.replace(temporary, self.directory / name)
         finally:
@@ -94,7 +95,7 @@ class StateStore:
             descriptor = os.open(self.directory / name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         except FileNotFoundError:
             return ''
-        with os.fdopen(descriptor) as stream:
+        with os.fdopen(descriptor, encoding='utf-8') as stream:
             info = os.fstat(stream.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
                 raise PermissionError('Dashboard state files must be private regular files')
@@ -122,15 +123,15 @@ class Runner:
                         record['result'] = 'unknown after server restart; check system before running again'
                     self.history[task] = record
                     self.output[task] = deque(self.store.read(task + '.log').splitlines()[-1000:], maxlen=1000)
-            except (ValueError, UnicodeError):
+            except ValueError:
                 continue
         self.last = max(self.history.values(), key=lambda record: str(record.get('started', '')), default=None)
         self.loaded = True
 
     def _persist(self, task):
-        self.store.write(task + '.json', json.dumps(self.history[task]))
         tail = '\n'.join(self.output[task]).encode('utf-8')[-262144:].decode('utf-8', errors='ignore')
         self.store.write(task + '.log', tail)
+        self.store.write(task + '.json', json.dumps(self.history[task]))
 
     def snapshot(self, errors=False, task=None, lines=100):
         if task is not None and task not in TASKS:
@@ -161,7 +162,11 @@ class Runner:
             self.last = {'task': task, 'started': datetime.now(timezone.utc).isoformat(), 'result': 'running'}
             self.history[task] = self.last
             self.output[task] = deque(maxlen=1000)
-            self._persist(task)
+            try:
+                self._persist(task)
+            except OSError:
+                self.last['result'] = 'Unable to persist task start; no task launched'
+                raise
             self.active = True
         command = [str(path)] if task == 'pi-apps-update' else ['/usr/bin/sudo', '-n', '--', str(path)]
         try:
@@ -179,7 +184,7 @@ class Runner:
         result = 'failed'
         try:
             with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                  stderr=subprocess.STDOUT, text=True, errors='replace',
+                                  stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace',
                                   env=environment, cwd='/', start_new_session=True) as process:
                 while True:
                     line = process.stdout.readline(4096)

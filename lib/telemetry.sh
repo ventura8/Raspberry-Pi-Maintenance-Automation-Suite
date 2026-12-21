@@ -38,11 +38,13 @@ _pi_telemetry_config() {
 }
 
 _pi_telemetry_host() {
-    [[ $1 =~ ^[a-z0-9][a-z0-9.-]*\.(betterstack\.com|betterstackdata\.com)$ ]]
+    local host=$1
+    [[ $host =~ ^[a-z0-9][a-z0-9.-]*\.(betterstack\.com|betterstackdata\.com)$ ]]
 }
 
 _pi_telemetry_code() {
-    [[ $1 =~ ^[0-9]{1,3}$ ]] && ((10#$1 <= 255))
+    local code=$1
+    [[ $code =~ ^[0-9]{1,3}$ ]] && ((10#$code <= 255))
 }
 
 pi_telemetry_start() {
@@ -59,12 +61,14 @@ pi_telemetry_start() {
 
 pi_telemetry_error() {
     [[ ${_PT_ACTIVE-false} == true && -z ${_PT_OPERATION-} ]] || return 0
-    _pi_telemetry_code "${2-}" || return 0
-    ((10#$2 > 0)) || return 0
+    local code=${2-}
+    _pi_telemetry_code "$code" || return 0
+    ((10#$code > 0)) || return 0
     case ${1-} in
         maintenance | package_update | firmware_update | download | install | mail | self_update | cleanup)
-            _PT_OPERATION=$1 _PT_CODE=$((10#$2))
+            _PT_OPERATION=$1 _PT_CODE=$((10#$code))
             ;;
+        *) return 0 ;;
     esac
     return 0
 }

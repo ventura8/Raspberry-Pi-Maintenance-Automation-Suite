@@ -1,9 +1,12 @@
 const notice = document.querySelector('#notice');
+let refreshId = 0;
 async function refresh() {
+  const current = ++refreshId;
   try {
     const response = await fetch('/api/status');
     if (!response.ok) throw new Error('Status unavailable');
     const state = await response.json();
+    if (current !== refreshId) return;
     document.querySelector('#status').textContent = [state.model, state.os,
       `Uptime: ${state.uptime_seconds} seconds`,
       `Disk free: ${(state.disk.free / 1073741824).toFixed(1)} GiB`,
@@ -12,14 +15,17 @@ async function refresh() {
     Object.entries(state.tasks).forEach(([task, record]) => {
       const indicator = document.querySelector(`#result-${task}`);
       indicator.textContent = `${record.result} · ${record.finished || record.started}`;
-      indicator.className = record.result === 'success' ? 'success' : record.result === 'failed' ? 'failure' : '';
+      const resultClasses = {success: 'success', failed: 'failure'};
+      indicator.className = resultClasses[record.result] || '';
     });
     document.querySelectorAll('button').forEach(button => { button.disabled = state.active || (!state.is_pi && ['pip-update', 'pi-apps-update'].includes(button.dataset.task)); });
     const logs = await fetch(`/api/logs/${document.querySelector('#log-task').value}?lines=${document.querySelector('#log-lines').value}&errors_only=${document.querySelector('#errors').checked}`);
     if (!logs.ok) throw new Error('Logs unavailable');
-    document.querySelector('#logs').textContent = (await logs.json()).lines.join('\n');
+    const output = await logs.json();
+    if (current !== refreshId) return;
+    document.querySelector('#logs').textContent = output.lines.join('\n');
     notice.textContent = state.active ? 'Maintenance running…' : 'Ready';
-  } catch (error) { notice.textContent = error.message; }
+  } catch (error) { if (current === refreshId) notice.textContent = error.message; }
 }
 document.querySelector('#tasks').addEventListener('click', async event => {
   const task = event.target.dataset.task;
@@ -35,5 +41,5 @@ document.querySelector('#tasks').addEventListener('click', async event => {
 document.querySelector('#log-lines').addEventListener('change', refresh);
 document.querySelector('#log-task').addEventListener('change', refresh);
 document.querySelector('#errors').addEventListener('change', refresh);
-refresh();
+await refresh();
 setInterval(refresh, 30000);

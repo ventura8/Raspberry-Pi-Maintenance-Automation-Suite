@@ -112,8 +112,9 @@ class SafetyTests(unittest.TestCase):
 
     def test_success_and_non_pi_guard(self):
         runner = self.runner()
-        with patch('webui.core.os.geteuid', return_value=1000), patch('webui.core.is_pi', return_value=False):
-            for task in ('pip-update', 'pi-apps-update'):
+        for task in ('pip-update', 'pi-apps-update'):
+            with self.subTest(task=task), patch('webui.core.os.geteuid', return_value=1000), \
+                    patch('webui.core.is_pi', return_value=False):
                 with self.assertRaises(PermissionError):
                     runner.start(task)
         with patch('webui.core.os.geteuid', return_value=1000), patch('webui.core.trusted_script'), \
@@ -200,6 +201,42 @@ class SafetyTests(unittest.TestCase):
             runner._run(['/fake/task'], 'os-update')
         self.assertFalse(runner.active)
         self.assertIn('Error: unable to persist task history', runner.snapshot()['lines'])
+
+    def test_initial_persistence_failures_never_launch_or_leave_running_records(self):
+        for suffix in ('.log', '.json'):
+            with self.subTest(suffix=suffix), tempfile.TemporaryDirectory() as directory:
+                runner = Runner(directory)
+                write = runner.store.write
+
+                def failing_write(name, text):
+                    if name.endswith(suffix):
+                        raise OSError('disk full')
+                    write(name, text)
+
+                with patch('webui.core.os.geteuid', return_value=1000), patch('webui.core.trusted_script'), \
+                        patch('webui.core.threading.Thread') as thread, \
+                        patch.object(runner.store, 'write', side_effect=failing_write):
+                    with self.assertRaises(OSError):
+                        runner.start('os-update')
+                    thread.assert_not_called()
+                self.assertFalse(runner.active)
+                self.assertIn('no task launched', runner.snapshot()['tasks']['os-update']['result'])
+                self.assertEqual(Runner(directory).snapshot()['tasks']['os-update']['result'], 'never run')
+
+    def test_utf8_output_survives_ascii_parent_locale(self):
+        import subprocess
+        import sys
+        program = """
+from webui.core import StateStore, read_text
+import sys
+store = StateStore(sys.argv[1])
+text = chr(0x0219) + chr(0x1f680)
+store.write('utf8.log', text)
+assert store.read('utf8.log') == text
+assert read_text(store.directory / 'utf8.log') == text
+"""
+        subprocess.run([sys.executable, '-X', 'utf8=0', '-c', program, self.directory.name],
+                       env={'LC_ALL': 'C', 'PYTHONCOERCECLOCALE': '0'}, check=True)
 
 
 if __name__ == '__main__':

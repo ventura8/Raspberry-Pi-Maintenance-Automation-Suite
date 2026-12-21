@@ -89,9 +89,9 @@ class HTTPTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_lifespan_refuses_root(self):
         with patch('webui.app.os.geteuid', return_value=0):
+            context = lifespan(app)
             with self.assertRaises(RuntimeError):
-                async with lifespan(app):
-                    self.fail('Root server started')
+                await context.__aenter__()
         with patch('webui.app.os.geteuid', return_value=1000):
             async with lifespan(app):
                 pass

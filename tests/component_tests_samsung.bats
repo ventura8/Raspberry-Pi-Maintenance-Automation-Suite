@@ -977,3 +977,23 @@ EOF2
     [ "$status" -eq 1 ]
     [[ "$output" == *"Firmware not updated"* ]]
 }
+
+@test "Samsung SSD: already-fresh metadata is healthy but refresh errors are retained" {
+    for refresh_rc in 0 2 7; do
+        run env REFRESH_RC="$refresh_rc" TEST_MODE=true MOCK_FWUPD_DEVICES='Samsung SSD' bash -c '
+            source ./scripts/update_samsung_ssd.sh
+            check_and_install_dependencies() { :; }
+            sudo() {
+                case "$2" in
+                    refresh) return "$REFRESH_RC" ;;
+                    get-updates) return 2 ;;
+                    *) echo UNEXPECTED_APPLY; return 0 ;;
+                esac
+            }
+            send_mail() { cat "$4"; }
+            main
+        '
+        if [ "$refresh_rc" -eq 7 ]; then [ "$status" -eq 7 ]; else [ "$status" -eq 0 ]; fi
+        [[ "$output" != *UNEXPECTED_APPLY* ]]
+    done
+}

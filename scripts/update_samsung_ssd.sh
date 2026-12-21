@@ -329,7 +329,11 @@ _samsung_apply_fwupd_update() {
 
 _samsung_check_fwupd_updates() {
     _pi_echo "--- Refreshing Metadata ---"
-    sudo fwupdmgr refresh > /dev/null 2>&1 || pi_task_failed download "$?"
+    local refresh_rc=0
+    sudo fwupdmgr refresh > /dev/null 2>&1 || refresh_rc=$?
+    if [[ "$refresh_rc" -ne 0 && "$refresh_rc" -ne 2 ]]; then
+        pi_task_failed download "$refresh_rc"
+    fi
 
     _pi_echo "--- Checking for Updates ---"
     local updates_output updates_rc=0
