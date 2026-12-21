@@ -11,7 +11,8 @@ printf '%s\n' "$@" >> "$TELEMETRY_CAPTURE"
 cat >> "$TELEMETRY_CAPTURE.headers"
 exit "${TELEMETRY_CURL_EXIT:-0}"
 MOCK
-    chmod +x "$BATS_TEST_TMPDIR/bin/curl"
+    # The suite puts a no-op chmod in PATH; this isolated curl must really be executable.
+    /usr/bin/chmod +x "$BATS_TEST_TMPDIR/bin/curl"
     export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
     cat > "$PI_TELEMETRY_CONFIG" << 'CONFIG'
 ENABLED=true

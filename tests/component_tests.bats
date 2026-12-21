@@ -203,16 +203,17 @@ EOF
     [[ "$output" =~ "mail helper" ]]
 }
 
-@test "Component: OS Update - mail send failure warns" {
+@test "Component: OS Update - mail send failure warns and returns failure" {
     cat << 'EOF' > "$MOCK_DIR/ssmtp"
 #!/bin/bash
 exit 1
 EOF
     chmod +x "$MOCK_DIR/ssmtp"
-    rm -f "$MOCK_DIR/msmtp"
+    cp "$MOCK_DIR/ssmtp" "$MOCK_DIR/msmtp"
     echo "root=admin@test.com" > "$SSMTP_CONF"
     run bash -c "export PATH=$MOCK_DIR:\$PATH SSMTP_CONF=$SSMTP_CONF; ./scripts/update_pi_os.sh"
-    [[ "$output" =~ "failed to deliver email" || "$output" =~ "WARNING" ]]
+    [[ "$status" -eq 1 ]]
+    [[ "$output" =~ "failed to deliver email" ]]
 }
 
 @test "Component: OS Update - Detects Reboot Required (Negative)" {

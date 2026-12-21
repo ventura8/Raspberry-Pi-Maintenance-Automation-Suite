@@ -369,7 +369,7 @@ EOF
     [[ "$output" =~ "No mail recipient configured" || "$output" =~ "up to date" ]]
 }
 
-@test "Self Update: mail send failure is logged" {
+@test "Self Update: mail send failure is nonzero without changing installed version" {
     echo "v1.0.0" > "$INSTALL_DIR/.version"
     export TEST_REMOTE_TAG="v1.0.0"
     _mock_curl_self_update
@@ -380,12 +380,15 @@ EOF
 exit 1
 EOF
     chmod +x "$MOCK_DIR/ssmtp"
-    # Hide msmtp so ssmtp path is chosen then fails
-    rm -f "$MOCK_DIR/msmtp"
+    # Both transports fail deterministically; never fall through to a host mailer.
+    cp "$MOCK_DIR/ssmtp" "$MOCK_DIR/msmtp"
 
     run ./scripts/update_self.sh
-    [[ "$status" -eq 0 ]]
+    [[ "$status" -eq 1 ]]
+    [[ "$output" =~ "System is up to date" ]]
     [[ "$output" =~ "Failed to deliver email notification" ]]
+    [[ ! "$output" =~ "Email notification delivered" ]]
+    [[ "$(cat "$INSTALL_DIR/.version")" == "v1.0.0" ]]
 }
 
 @test "Self Update: INSTALL_DIR defaults to the script's own directory (not \$HOME)" {
