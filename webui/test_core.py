@@ -107,8 +107,9 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(log.stat().st_mode & 0o777, 0o600)
         log.unlink()
         log.symlink_to('/etc/passwd')
+        store = StateStore(self.directory.name)
         with self.assertRaises(OSError):
-            StateStore(self.directory.name).read('os-update.log')
+            store.read('os-update.log')
 
     def test_success_and_non_pi_guard(self):
         runner = self.runner()
