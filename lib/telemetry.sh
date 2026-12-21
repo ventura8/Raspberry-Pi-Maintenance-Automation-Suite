@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Optional, privacy-preserving Better Stack delivery. No global traps or shell options.
+# Default-on, privacy-preserving Better Stack delivery. No global traps or shell options.
 PI_TELEMETRY_CONFIG=/etc/pi-maintenance/telemetry.conf
 PI_TELEMETRY_VERSION=unknown
 
@@ -17,9 +17,20 @@ _pi_telemetry_trusted() {
 }
 
 _pi_telemetry_config() {
-    local key value
+    local key value config_dir
+    [[ ${PI_TELEMETRY_DISABLED:-0} != 1 && ${DO_NOT_TRACK:-0} != 1 ]] || return 1
     _PT_ENVIRONMENT=production
-    _PT_ENABLED=false _PT_LOGS_HOST='' _PT_LOGS_TOKEN='' _PT_ERRORS_HOST='' _PT_ERRORS_TOKEN='' _PT_ERRORS_PROJECT_ID=''
+    _PT_ENABLED=true
+    # Public client-ingestion keys for this project's sources, never management/API credentials.
+    _PT_LOGS_HOST=s3006545.eu-central-1a.betterstackdata.com
+    _PT_LOGS_TOKEN=cEzx26vphmpK6TLxKt7RSyzK
+    _PT_ERRORS_HOST=s3006546.eu-central-1a.betterstackdata.com
+    _PT_ERRORS_TOKEN=i5w23LEHeQRVhURXsY3fgaCw
+    _PT_ERRORS_PROJECT_ID=3006546
+    config_dir=$(dirname -- "$PI_TELEMETRY_CONFIG")
+    [[ ! -L $config_dir ]] || return 1
+    [[ ! -e $config_dir || -x $config_dir ]] || return 1
+    [[ -e $PI_TELEMETRY_CONFIG || -L $PI_TELEMETRY_CONFIG ]] || return 0
     _pi_telemetry_trusted "$PI_TELEMETRY_CONFIG" || return 1
     while IFS='=' read -r key value || [[ -n $key ]]; do
         case $key in
@@ -116,7 +127,7 @@ pi_telemetry_finish() {
     return 0
 }
 
-# Preserve the first task failure independently of telemetry opt-in or network status.
+# Preserve the first task failure independently of telemetry settings or network status.
 pi_task_failed() {
     local code=${2:-1}
     if ! _pi_telemetry_code "$code" || ((10#$code == 0)); then code=1; fi

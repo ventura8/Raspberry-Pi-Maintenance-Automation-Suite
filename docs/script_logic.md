@@ -92,7 +92,7 @@ ______________________________________________________________________
 
 ## Task results and telemetry
 
-Maintenance entry points initialize task reporting and finish through an EXIT handler. Explicit operation failures record the first nonzero status, retained after email and cleanup. The optional telemetry helper emits a summary and at most one grouped error per run; network failures cannot replace the maintenance result. Package refresh/upgrade failures stop that package-manager sequence. See [observability](observability.md).
+Maintenance entry points initialize task reporting and finish through an EXIT handler. Explicit operation failures record the first nonzero status, retained after email and cleanup. The default-on telemetry helper honors persistent and per-run opt-outs and emits a summary and at most one grouped error per run; network failures cannot replace the maintenance result. Package refresh/upgrade failures stop that package-manager sequence. See [observability](observability.md).
 
 Reports are also written to stdout for dashboard capture; installed cron redirects remain quiet. Failed EEPROM/flashing operations cannot trigger a reboot just because their diagnostic text mentions one. A failed helper download stops installer publication before dependent scripts are replaced.
 

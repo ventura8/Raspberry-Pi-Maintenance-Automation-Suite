@@ -1,12 +1,24 @@
 # Better Stack observability
 
-Maintenance telemetry is optional and disabled by default. It complements local output and email reports: completed runs send structured analytics to Better Stack Logs; failures additionally send a Sentry-compatible event to Better Stack Errors. Delivery failures never change the maintenance result.
+Maintenance error reporting and aggregate analytics are enabled by default, with persistent and per-run opt-outs. It complements local output and email reports: completed runs send structured analytics to Better Stack Logs; failures additionally send a Sentry-compatible event to Better Stack Errors. Delivery failures never change the maintenance result.
 
-## Configure a machine
+## Defaults and opt-out
 
-Create a Better Stack HTTP Logs source and an Errors application. Copy the source token and ingest host from the Logs source, and the token, host, and numeric application ID from the Errors application's Sentry DSN (`https://TOKEN@HOST/ID`). Logs and Errors use separate credentials; a Logs token cannot replace the Errors token.
+No setup is needed for project reporting. Fresh installs and updates use the project's dedicated Logs source `3006545` and Errors application `3006546` in production by default. The bundled values are public client-ingestion keys: they permit event submission, not account management or reading logs. Better Stack supports distributing source tokens to clients in its [browser integration](https://betterstack.com/docs/logs/javascript/install/). Never substitute a management/API token. Operators should monitor volume and rotate these ingestion keys if abused.
 
-Create `/etc/pi-maintenance/telemetry.conf` using a root editor, with literal values in this format:
+To disable both destinations persistently, create the following root-owned file before installing or updating, or at any later time:
+
+```bash
+sudo install -d -o root -g root -m 0755 /etc/pi-maintenance
+sudo install -o root -g root -m 0644 /dev/null /etc/pi-maintenance/telemetry.conf
+printf 'ENABLED=false\n' | sudo tee /etc/pi-maintenance/telemetry.conf >/dev/null
+```
+
+This replaces any existing custom telemetry configuration. Mode `0644` lets both root cron tasks and the user-run Pi-Apps task honor the opt-out. The installer and self-updates never overwrite or delete this file. For a single invocation, set `PI_TELEMETRY_DISABLED=1` or `DO_NOT_TRACK=1` in the maintenance process environment (for example `sudo env DO_NOT_TRACK=1 /usr/local/lib/pi-maintenance/update_pi_os.sh`). Either environment opt-out takes precedence over an enabled file. Removing the file or changing it to `ENABLED=true` restores default reporting.
+
+## Optional destination overrides
+
+A root-owned `/etc/pi-maintenance/telemetry.conf` can override the project destinations using literal values:
 
 ```ini
 ENABLED=true
@@ -18,11 +30,9 @@ ERRORS_TOKEN=REPLACE_WITH_ERRORS_APPLICATION_TOKEN
 ERRORS_PROJECT_ID=123
 ```
 
-The hosts above are examples. Use the actual ingest hosts for your resources. Only HTTPS destinations under `betterstackdata.com` and `betterstack.com` are accepted. Do not include a scheme, port, path, quotes, spaces, or shell expressions in values. Unknown configuration keys disable telemetry. `ENVIRONMENT` defaults to `production`; only `production`, `staging`, and `test` are accepted. Use `test` for synthetic integration checks and exclude it from production alerts. Either destination can be omitted to enable only the other signal.
+The hosts above are examples. Use an HTTP Logs source's token/host and a separate Errors application's Sentry DSN (`https://TOKEN@HOST/ID`). Only HTTPS destinations under `betterstackdata.com` and `betterstack.com` are accepted. Do not include a scheme, port, path, quotes, spaces, or shell expressions in values. Omitted keys retain project defaults; explicitly set `LOGS_TOKEN=` or `ERRORS_TOKEN=` to disable only that destination. Unknown keys and invalid configuration disable reporting. `ENVIRONMENT` defaults to `production`; only `production`, `staging`, and `test` are accepted. Use `test` for synthetic checks and exclude it from production alerts.
 
-The file must be a readable regular file owned by root, with no symlink or group/other writable ancestor. Use a root-owned `/etc/pi-maintenance` directory with mode `0755`, and mode `0600` for the file. A root-owned file with mode `0640` and a dedicated trusted group allows the user-run Pi-Apps task to read it; add only the intended maintenance account to that group. Unreadable configuration silently disables telemetry for that account. The installer does not create credentials or opt users in.
-
-Set `ENABLED=false` or remove the configuration to opt out. Environment variables cannot replace the configuration path. Configuration is parsed as data and is never sourced or evaluated. Do not run credential-bearing maintenance commands with Bash tracing (`bash -x` or `set -x`).
+Existing configuration must be a readable regular file owned by root, with no symlink or group/other writable ancestor. An unreadable, malformed or untrusted file disables telemetry rather than falling back to project defaults. Keep the directory root-owned with mode `0755`; custom private ingestion credentials can use mode `0600`, or `0640` with a dedicated trusted group for user-run Pi-Apps. An unreadable configuration disables delivery for that account. Environment variables cannot replace the configuration path. Configuration is parsed as data, never sourced or evaluated. Avoid Bash tracing (`bash -x` or `set -x`) with private overrides.
 
 ## Data and delivery
 
@@ -36,7 +46,7 @@ Each run sends at most one Logs request and one Errors request. Each request has
 
 `lib/telemetry.sh` provides `pi_task_begin TASK SCRIPT_DIRECTORY`, `pi_task_failed OPERATION EXIT_CODE`, and `pi_telemetry_finish EXIT_CODE`. The first helper initializes `RPI_TASK_RC`, loads the validated installed/repository version, and starts timing. The second preserves the first nonzero maintenance status even with telemetry disabled. A failed configured email delivery also makes the task return nonzero, including an otherwise up-to-date self-update run; it does not change the installed version or overwrite an earlier maintenance failure. Entry points own their exit handling; sourcing the library installs no traps. Direct instrumentation can use `pi_telemetry_start` and `pi_telemetry_error`.
 
-Run `bats tests/component_tests_telemetry.bats` for deterministic mocked delivery, privacy, configuration, opt-out, grouping, timeout, and failure-status checks. The failure-status regressions also exercise pip with missing or failing mail delivery and filtered installer output, ensuring that cleanup and warning filtering cannot turn a failed run into success. Then run the repository's full Docker gates. After configuring a real machine, run a normal maintenance task and verify `maintenance_finished` in Live tail; verify a naturally occurring failure in Errors before relying on alerts. Unit tests do not establish live ingest interoperability.
+Run `bats tests/component_tests_telemetry.bats` for deterministic mocked delivery, privacy, configuration, opt-out, grouping, timeout, and failure-status checks. The failure-status regressions also exercise pip with missing or failing mail delivery and filtered installer output, ensuring that cleanup and warning filtering cannot turn a failed run into success. Then run the repository's full Docker gates. On a real machine, run a normal maintenance task and verify `maintenance_finished` in Live tail; verify a naturally occurring failure in Errors before relying on alerts. Unit tests do not establish live ingest interoperability.
 
 Useful analytics include run counts by task/outcome/version, failure rate, and duration distributions. With no persistent machine identifier, these are aggregate run statistics rather than unique-host counts. Configure alerts against actual errors and expected schedules for your deployment; avoid counting ordinary successful runs as error events.
 
@@ -46,7 +56,7 @@ Protocol references: [Better Stack HTTP Logs](https://betterstack.com/docs/logs/
 
 The project's [Raspberry Pi maintenance dashboard](https://telemetry.betterstack.com/team/t657889/dashboards/1259615) contains completed-run, failure-rate, and duration overview tiles; outcome and task-duration trends; and task/release result tables. Its environment selector defaults to `production`; select `test` to inspect integration checks. The [Logs source extraction rules](https://telemetry.betterstack.com/team/t657889/sources/3006545/metrics) store task, outcome, environment, and version labels, plus duration count/average/maximum metrics. These rules apply to new events and do not backfill older logs. Counts use log-event counts so extracted duration rows cannot double-count runs.
 
-Live verification on 21 December 2026 confirmed both Logs delivery and a grouped Errors event in application `3006546`, team `657889`. After configuring extraction, four synthetic `test` runs across `update_pi_os` and `docker_cleanup` produced the expected four runs, two failures, 50% failure rate, 3.5-second average, and 5-second maximum. All seven dashboard queries were executed successfully against those extracted events before charts were created. Production had no runs in the verification window, so the production view is expected to remain empty until an opted-in installation sends events. These synthetic checks verify protocol interoperability, not real package updates or firmware flashing.
+Live verification on 21 December 2026 confirmed both Logs delivery and a grouped Errors event in application `3006546`, team `657889`. After configuring extraction, four synthetic `test` runs across `update_pi_os` and `docker_cleanup` produced the expected four runs, two failures, 50% failure rate, 3.5-second average, and 5-second maximum. All seven dashboard queries were executed successfully against those extracted events before charts were created. Production had no runs in the verification window, so the production view is expected to remain empty until an installation runs a maintenance task with reporting enabled. These synthetic checks verify protocol interoperability, not real package updates or firmware flashing.
 
 For release verification, check both destinations independently, validate version/environment attribution, and resolve synthetic Errors patterns after inspection. Keep alert conditions restricted to `production`; a useful starting condition is more than zero failed runs within five minutes, routed through the deployment owner's established escalation policy. No additional notification recipients or monitors are created by this integration.
 

@@ -507,7 +507,7 @@ MAILTO="your_email@gmail.com"
 
 ## Optional monitoring and local dashboard
 
-[Better Stack monitoring](docs/observability.md) provides opt-in maintenance errors and aggregate task analytics. Configure your own ingestion credentials in a protected system file; no telemetry is sent by default. Maintenance failures now retain a nonzero exit status even when email and cleanup succeed.
+[Better Stack monitoring](docs/observability.md) sends maintenance errors and aggregate task analytics by default using project client-ingestion keys. No raw logs, hostnames, email addresses, or persistent user/device identifiers are collected. Opt out persistently with `ENABLED=false` in root-owned `/etc/pi-maintenance/telemetry.conf`, or per run with `DO_NOT_TRACK=1`. Updates preserve the opt-out file. Maintenance failures now retain a nonzero exit status even when email and cleanup succeed.
 
 The optional [local dashboard](webui/README.md) runs as a normal user on loopback, displays status and logs, and starts fixed maintenance tasks. Cron and the Bash installer remain authoritative.
 

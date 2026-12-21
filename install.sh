@@ -1063,6 +1063,8 @@ _install_atomic_curl() {
 
 download_scripts() {
     _pi_echo "Downloading/Updating scripts..."
+    _pi_echo "Better Stack errors and aggregate analytics are enabled by default."
+    _pi_echo "To opt out, set ENABLED=false in /etc/pi-maintenance/telemetry.conf (root-owned, readable by task users)."
     local failed=0
     if ! _install_mkdir "$INSTALL_DIR" "$INSTALL_DIR/lib"; then
         _pi_echof "Error: cannot create %s (root privileges required)." "$INSTALL_DIR"

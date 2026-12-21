@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 setup() {
+    unset PI_TELEMETRY_DISABLED DO_NOT_TRACK
     source ./lib/telemetry.sh
     PI_TELEMETRY_CONFIG="$BATS_TEST_TMPDIR/telemetry.conf"
     export TELEMETRY_CAPTURE="$BATS_TEST_TMPDIR/requests"
@@ -29,13 +30,16 @@ allow_test_config() {
     _pi_telemetry_trusted() { return 0; }
 }
 
-@test "telemetry: absent and untrusted configuration disables delivery" {
-    pi_telemetry_start update_pi_os
-    pi_telemetry_finish 1
-    rm "$PI_TELEMETRY_CONFIG"
+@test "telemetry: untrusted configuration disables delivery but absent configuration uses project defaults" {
     pi_telemetry_start update_pi_os
     pi_telemetry_finish 1
     [ ! -e "$TELEMETRY_CAPTURE" ]
+    rm "$PI_TELEMETRY_CONFIG"
+    pi_telemetry_start update_pi_os
+    pi_telemetry_finish 1
+    [ "$(grep -c '^POST$' "$TELEMETRY_CAPTURE")" -eq 2 ]
+    grep -Fq 'https://s3006545.eu-central-1a.betterstackdata.com/' "$TELEMETRY_CAPTURE"
+    grep -Fq 'https://s3006546.eu-central-1a.betterstackdata.com/api/3006546/envelope/' "$TELEMETRY_CAPTURE"
 }
 
 @test "telemetry: opt-out and unknown config fail closed without evaluation" {
@@ -186,4 +190,50 @@ allow_test_config() {
     pi_telemetry_finish 0
     grep -q '"duration_seconds":0' "$TELEMETRY_CAPTURE"
     grep -q '"outcome":"success"' "$TELEMETRY_CAPTURE"
+}
+
+@test "telemetry: environment opt-outs block both destinations even with enabled configuration" {
+    allow_test_config
+    PI_TELEMETRY_DISABLED=1
+    pi_telemetry_start update_pi_os
+    pi_telemetry_finish 1
+    unset PI_TELEMETRY_DISABLED
+    DO_NOT_TRACK=1
+    pi_telemetry_start update_pi_os
+    pi_telemetry_finish 1
+    [ ! -e "$TELEMETRY_CAPTURE" ]
+}
+
+@test "telemetry: opt-out survives helper reload while removing it restores defaults" {
+    allow_test_config
+    printf 'ENABLED=false\n' > "$PI_TELEMETRY_CONFIG"
+    pi_telemetry_start update_pi_os
+    pi_telemetry_finish 1
+    source ./lib/telemetry.sh
+    PI_TELEMETRY_CONFIG="$BATS_TEST_TMPDIR/telemetry.conf"
+    pi_telemetry_start update_pi_os
+    pi_telemetry_finish 1
+    [ ! -e "$TELEMETRY_CAPTURE" ]
+    rm "$PI_TELEMETRY_CONFIG"
+    pi_telemetry_start update_pi_os
+    pi_telemetry_finish 0
+    [ "$(grep -c '^POST$' "$TELEMETRY_CAPTURE")" -eq 1 ]
+}
+
+@test "telemetry: symlink configuration directory never falls back to default delivery" {
+    ln -s "$BATS_TEST_TMPDIR/missing" "$BATS_TEST_TMPDIR/config-link"
+    PI_TELEMETRY_CONFIG="$BATS_TEST_TMPDIR/config-link/telemetry.conf"
+    pi_telemetry_start update_pi_os
+    pi_telemetry_finish 1
+    [ ! -e "$TELEMETRY_CAPTURE" ]
+}
+
+@test "telemetry: inaccessible configuration directory never falls back to default delivery" {
+    mkdir "$BATS_TEST_TMPDIR/private-config"
+    PI_TELEMETRY_CONFIG="$BATS_TEST_TMPDIR/private-config/telemetry.conf"
+    /usr/bin/chmod 000 "$BATS_TEST_TMPDIR/private-config"
+    pi_telemetry_start update_pi_os
+    pi_telemetry_finish 1
+    /usr/bin/chmod 700 "$BATS_TEST_TMPDIR/private-config"
+    [ ! -e "$TELEMETRY_CAPTURE" ]
 }
