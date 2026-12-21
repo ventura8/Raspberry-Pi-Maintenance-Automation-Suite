@@ -53,6 +53,8 @@ ______________________________________________________________________
 
 ### `update_samsung_ssd.sh`
 
+- Device discovery, LVFS update lookup/application, ISO fallback, and initrd path selection use separate helpers so failure reporting and reboot decisions remain independently reviewable. The existing stable-channel-first behavior, output, and mock-only test boundaries are preserved.
+
 - Primary path: `fwupdmgr` via LVFS (stable channel only)
 - Fallback: scrapes Samsung's official firmware page, downloads ISO, extracts and runs `fumagician`
 - Uses `nvme-cli` to identify connected NVMe SSDs

@@ -7,7 +7,7 @@ setup() {
     export PATH="$MOCK_DIR:$PATH"
     # Block any unexpected xargs/external sudo execution as well as function mocks.
     printf '#!/bin/bash\necho UNEXPECTED_EXTERNAL_SUDO\nexit 87\n' > "$MOCK_DIR/sudo"
-    chmod +x "$MOCK_DIR/sudo"
+    /usr/bin/chmod +x "$MOCK_DIR/sudo"
 }
 
 @test "failure status: failed EEPROM output cannot trigger a reboot in either library layout" {
@@ -142,5 +142,64 @@ setup() {
         [ "$status" -eq 1 ]
         [[ "$output" != *UNEXPECTED_MAINTENANCE* ]]
         [[ "$output" != *UNEXPECTED_MAIL* ]]
+    done
+}
+
+@test "failure status: pip rejects a missing mail helper after completing the package check" {
+    run bash -c '
+        source ./scripts/update_pip.sh
+        sudo() { printf "Package Version Latest\n------- ------- ------\n"; }
+        unset -f send_mail
+        result=0
+        main || result=$?
+        rm -f "$LOG_FILE"
+        exit "$result"
+    '
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"All pip3 packages are up-to-date"* ]]
+    [[ "$output" == *"ERROR: mail helper (lib/mail_send.sh) is not available"* ]]
+}
+
+@test "failure status: pip email failure remains nonzero after temporary-log cleanup" {
+    run bash -c '
+        source ./scripts/update_pip.sh
+        sudo() { printf "Package Version Latest\n------- ------- ------\n"; }
+        send_mail() { return 9; }
+        result=0
+        main || result=$?
+        [[ ! -e "$LOG_FILE" ]] || exit 99
+        exit "$result"
+    '
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"All pip3 packages are up-to-date"* ]]
+    [[ "$output" == *"WARNING: failed to deliver email notification"* ]]
+}
+
+@test "failure status: pip filtered output preserves installer failure and permits empty success" {
+    cat > "$MOCK_DIR/sudo" <<'MOCK'
+#!/bin/bash
+case "$*" in
+    *"pip3 list"*) printf 'Package Version Latest\n------- ------- ------\nexample 1 2\n' ;;
+    *"pip3 install"*)
+        echo 'DEPRECATION: filtered warning'
+        printf '%s\n' "$*" > "$UPGRADE_CALL"
+        exit "$UPGRADE_RC"
+        ;;
+    *) exit 88 ;;
+esac
+MOCK
+    /usr/bin/chmod +x "$MOCK_DIR/sudo"
+    local upgrade_rc
+    for upgrade_rc in 0 27; do
+        run env UPGRADE_RC="$upgrade_rc" UPGRADE_CALL="$BATS_TEST_TMPDIR/upgrade-call" bash -c '
+            source ./scripts/update_pip.sh
+            send_mail() { :; }
+            main
+        '
+        if [ "$upgrade_rc" -eq 0 ]; then [ "$status" -eq 0 ]; else [ "$status" -eq 123 ]; fi
+        echo "$output"
+        [[ "$output" == *"Upgrading: example"* ]]
+        [[ "$output" != *DEPRECATION* ]]
+        [[ "$(cat "$BATS_TEST_TMPDIR/upgrade-call")" == "-H pip3 install --upgrade --break-system-packages example" ]]
     done
 }

@@ -302,6 +302,8 @@ def transform_coverage(
     try:
         tree = ET.parse(xml_file)
         root = tree.getroot()
+        # Older kcov omits this attribute; preserve the value emitted by kcov 44+.
+        root.attrib.setdefault("branches-valid", "0")
         root_complexity = root.get("complexity", "0")
     except ET.ParseError as e:
         print(f"Error parsing XML: {e}")

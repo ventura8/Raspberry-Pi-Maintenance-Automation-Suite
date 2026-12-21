@@ -159,6 +159,15 @@ find_firmware_url() {
     return 0
 }
 
+_samsung_initrd_path() {
+    local mount_dir=$1
+    if [[ -f "$mount_dir/initrd" ]]; then
+        printf '%s\n' "$mount_dir/initrd"
+    elif [[ -f "$mount_dir/boot/initrd" ]]; then
+        printf '%s\n' "$mount_dir/boot/initrd"
+    fi
+}
+
 extract_and_run_fumagician() {
     local iso_path="$1"
 
@@ -182,12 +191,8 @@ extract_and_run_fumagician() {
     fi
 
     # Find initrd file
-    local initrd_file=""
-    if [[ -f "$mount_dir/initrd" ]]; then
-        initrd_file="$mount_dir/initrd"
-    elif [[ -f "$mount_dir/boot/initrd" ]]; then
-        initrd_file="$mount_dir/boot/initrd"
-    fi
+    local initrd_file
+    initrd_file=$(_samsung_initrd_path "$mount_dir")
 
     if [[ -z "$initrd_file" ]]; then
         _pi_echo "Could not find initrd in ISO."
@@ -306,6 +311,106 @@ update_via_official_iso() {
     fi
 }
 
+_samsung_apply_fwupd_update() {
+    # --no-reboot-check is the real fwupd flag (1.x and 2.x); "--no-reboot" is rejected by 2.x.
+    FWUPD_UPDATE_RC=0
+    UPDATE_OUTPUT=$(sudo fwupdmgr update -y --no-reboot-check 2>&1) || FWUPD_UPDATE_RC=$?
+    echo "$UPDATE_OUTPUT"
+
+    if [[ "$FWUPD_UPDATE_RC" -ne 0 ]]; then
+        pi_task_failed firmware_update "$FWUPD_UPDATE_RC"
+        _pi_echof "ERROR: 'fwupdmgr update' failed (exit code %s). Firmware was NOT updated." "$FWUPD_UPDATE_RC"
+    elif echo "$UPDATE_OUTPUT" |
+        /usr/bin/grep -qiE "Restarting|Must be restarted|Reboot required|Successfully installed"; then
+        REBOOT_NEEDED=true
+        REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" "$FWUPD_REASON_REGEX" "$FWUPD_REASON_FALLBACK")
+    fi
+}
+
+_samsung_check_fwupd_updates() {
+    _pi_echo "--- Refreshing Metadata ---"
+    sudo fwupdmgr refresh > /dev/null 2>&1 || pi_task_failed download "$?"
+
+    _pi_echo "--- Checking for Updates ---"
+    local updates_output updates_rc=0
+    updates_output=$(sudo fwupdmgr get-updates 2>&1) || updates_rc=$?
+    if [[ "$updates_rc" -ne 0 && "$updates_rc" -ne 2 ]]; then
+        pi_task_failed firmware_update "$updates_rc"
+        _pi_echo "Failed to query firmware updates; skipping apply."
+    elif [[ "$updates_rc" -eq 0 ]] && echo "$updates_output" | /usr/bin/grep -qi "$SAMSUNG_VENDOR"; then
+        _pi_echo "Updates available. Installing..."
+
+        _samsung_apply_fwupd_update
+    else
+        _pi_echo "No updates available via LVFS."
+    fi
+}
+
+_samsung_iso_fallback() {
+    if command -v nvme > /dev/null 2>&1; then
+        local nvme_list_output
+        nvme_list_output=$(sudo nvme list 2> /dev/null) || {
+            pi_task_failed firmware_update "$?"
+            nvme_list_output=""
+            _pi_echo "Failed to query NVMe devices."
+        }
+
+        nvme_dev=$(echo "$nvme_list_output" | /usr/bin/grep -i "$SAMSUNG_VENDOR" | head -n1 | awk '{print $1}')
+        model=$(echo "$nvme_list_output" |
+            /usr/bin/grep -i "$SAMSUNG_VENDOR" |
+            head -n1 |
+            awk '{$1=$2=""; print $0}' |
+            sed 's/^[ \t]*//')
+
+        if [[ -n "$nvme_dev" ]]; then
+            echo "Found: $model on $nvme_dev"
+
+            local iso_rc=0
+            update_via_official_iso "$nvme_dev" "$model" || iso_rc=$?
+            case "$iso_rc" in
+                0) REBOOT_NEEDED=true ;;
+                2) ;; # Firmware already current.
+                *) pi_task_failed firmware_update "$iso_rc" ;;
+            esac
+        else
+            _pi_echo "No Samsung SSDs detected by nvme-cli."
+        fi
+    else
+        _pi_echo "nvme-cli is not installed and could not be installed automatically."
+    fi
+}
+
+_samsung_check_devices() {
+    if command -v fwupdmgr > /dev/null 2>&1; then
+        _pi_echo "--- Checking for Samsung SSDs via fwupd ---"
+
+        local fwupd_devices devices_rc=0
+        if [[ "$TEST_MODE" = "true" ]] && [[ -n "$MOCK_FWUPD_DEVICES" ]]; then
+            fwupd_devices="$MOCK_FWUPD_DEVICES"
+        else
+            fwupd_devices=$(sudo fwupdmgr get-devices 2> /dev/null) || devices_rc=$?
+            if [[ "$devices_rc" -ne 0 && "$devices_rc" -ne 2 ]]; then
+                pi_task_failed firmware_update "$devices_rc"
+            fi
+        fi
+
+        if echo "$fwupd_devices" | /usr/bin/grep -qi "$SAMSUNG_VENDOR"; then
+            _pi_echo "Samsung SSD detected by fwupd."
+
+            _samsung_check_fwupd_updates
+        else
+            _pi_echo "No Samsung SSDs detected by fwupd."
+            echo ""
+            _pi_echo "--- Fallback: Samsung Official ISO Update ---"
+
+            _samsung_iso_fallback
+        fi
+    else
+        pi_task_failed install 1
+        _pi_echo "Error: fwupdmgr (fwupd) is not installed."
+    fi
+}
+
 main() {
     pi_task_begin update_samsung_ssd "$_RPI_HERE"
     LOG_FILE=$(mktemp) || return 1
@@ -322,91 +427,7 @@ main() {
 
         check_and_install_dependencies || pi_task_failed install "$?"
 
-        if command -v fwupdmgr > /dev/null 2>&1; then
-            _pi_echo "--- Checking for Samsung SSDs via fwupd ---"
-
-            local fwupd_devices devices_rc=0
-            if [[ "$TEST_MODE" = "true" ]] && [[ -n "$MOCK_FWUPD_DEVICES" ]]; then
-                fwupd_devices="$MOCK_FWUPD_DEVICES"
-            else
-                fwupd_devices=$(sudo fwupdmgr get-devices 2> /dev/null) || devices_rc=$?
-                if [[ "$devices_rc" -ne 0 && "$devices_rc" -ne 2 ]]; then
-                    pi_task_failed firmware_update "$devices_rc"
-                fi
-            fi
-
-            if echo "$fwupd_devices" | /usr/bin/grep -qi "$SAMSUNG_VENDOR"; then
-                _pi_echo "Samsung SSD detected by fwupd."
-
-                _pi_echo "--- Refreshing Metadata ---"
-                sudo fwupdmgr refresh > /dev/null 2>&1 || pi_task_failed download "$?"
-
-                _pi_echo "--- Checking for Updates ---"
-                local updates_output updates_rc=0
-                updates_output=$(sudo fwupdmgr get-updates 2>&1) || updates_rc=$?
-                if [[ "$updates_rc" -ne 0 && "$updates_rc" -ne 2 ]]; then
-                    pi_task_failed firmware_update "$updates_rc"
-                    _pi_echo "Failed to query firmware updates; skipping apply."
-                elif [[ "$updates_rc" -eq 0 ]] && echo "$updates_output" | /usr/bin/grep -qi "$SAMSUNG_VENDOR"; then
-                    _pi_echo "Updates available. Installing..."
-
-                    # --no-reboot-check is the real fwupd flag (1.x and 2.x); "--no-reboot" is rejected by 2.x.
-                    FWUPD_UPDATE_RC=0
-                    UPDATE_OUTPUT=$(sudo fwupdmgr update -y --no-reboot-check 2>&1) || FWUPD_UPDATE_RC=$?
-                    echo "$UPDATE_OUTPUT"
-
-                    if [[ "$FWUPD_UPDATE_RC" -ne 0 ]]; then
-                        pi_task_failed firmware_update "$FWUPD_UPDATE_RC"
-                        _pi_echof "ERROR: 'fwupdmgr update' failed (exit code %s). Firmware was NOT updated." "$FWUPD_UPDATE_RC"
-                    elif echo "$UPDATE_OUTPUT" |
-                        /usr/bin/grep -qiE "Restarting|Must be restarted|Reboot required|Successfully installed"; then
-                        REBOOT_NEEDED=true
-                        REBOOT_REASON=$(reboot_reason_from_output "$UPDATE_OUTPUT" "$FWUPD_REASON_REGEX" "$FWUPD_REASON_FALLBACK")
-                    fi
-                else
-                    _pi_echo "No updates available via LVFS."
-                fi
-            else
-                _pi_echo "No Samsung SSDs detected by fwupd."
-                echo ""
-                _pi_echo "--- Fallback: Samsung Official ISO Update ---"
-
-                if command -v nvme > /dev/null 2>&1; then
-                    local nvme_list_output
-                    nvme_list_output=$(sudo nvme list 2> /dev/null) || {
-                        pi_task_failed firmware_update "$?"
-                        nvme_list_output=""
-                        _pi_echo "Failed to query NVMe devices."
-                    }
-
-                    nvme_dev=$(echo "$nvme_list_output" | /usr/bin/grep -i "$SAMSUNG_VENDOR" | head -n1 | awk '{print $1}')
-                    model=$(echo "$nvme_list_output" |
-                        /usr/bin/grep -i "$SAMSUNG_VENDOR" |
-                        head -n1 |
-                        awk '{$1=$2=""; print $0}' |
-                        sed 's/^[ \t]*//')
-
-                    if [[ -n "$nvme_dev" ]]; then
-                        echo "Found: $model on $nvme_dev"
-
-                        local iso_rc=0
-                        update_via_official_iso "$nvme_dev" "$model" || iso_rc=$?
-                        case "$iso_rc" in
-                            0) REBOOT_NEEDED=true ;;
-                            2) ;; # Firmware already current.
-                            *) pi_task_failed firmware_update "$iso_rc" ;;
-                        esac
-                    else
-                        _pi_echo "No Samsung SSDs detected by nvme-cli."
-                    fi
-                else
-                    _pi_echo "nvme-cli is not installed and could not be installed automatically."
-                fi
-            fi
-        else
-            pi_task_failed install 1
-            _pi_echo "Error: fwupdmgr (fwupd) is not installed."
-        fi
+        _samsung_check_devices
 
         echo ""
         if [[ "$REBOOT_NEEDED" = true ]]; then

@@ -17,6 +17,8 @@ The v1.2.0 refresh audits the suite's Docker and GitHub Actions dependencies aga
 
 Actions remain pinned to the release commit SHA. The hadolint binary uses the publisher's SHA-256 checksum through Docker `ADD --checksum`.
 
+kcov 44 emits the Cobertura `branches-valid` attribute itself. Coverage normalization now uses the XML parser to add a default only when absent, preserving newer reports and avoiding duplicate attributes from the previous text patch.
+
 SonarQube v9 changes Windows archive extraction; this suite's Linux scan job needs no migration. The release action retains its Node 24 runtime and existing input defaults, while adding stricter asset verification. This suite publishes release notes without custom binary assets.
 
 ## Verified current

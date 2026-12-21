@@ -395,7 +395,6 @@ if [[ "$COVERAGE_ENABLED" = "1" ]]; then
     MERGED_XML=$(find "$HTML_REPORT_DIR" -name "cobertura.xml" | head -n 1)
     if [[ -f "$MERGED_XML" ]]; then
         mv "$MERGED_XML" "$COVERAGE_OUTPUT_DIR/cobertura.xml"
-        sed -i 's/branches-covered="\([^"]*\)"/branches-covered="\1" branches-valid="0"/g' "$COVERAGE_OUTPUT_DIR/cobertura.xml"
         sed -i 's/<package name="[^"]*"/<package name="RPi Maintenance Scripts"/g' "$COVERAGE_OUTPUT_DIR/cobertura.xml"
     fi
 fi
