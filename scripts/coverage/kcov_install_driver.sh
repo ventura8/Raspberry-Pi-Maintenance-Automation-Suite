@@ -161,7 +161,7 @@ is_installed() {
 source ./lib/os_pkg.sh
 # shellcheck source=../../lib/mail_send.sh
 source ./lib/mail_send.sh
-_install_atomic_copy "/no/such/src" "$INSTALL_DIR/atomic_copy_fail" || true
+_install_atomic_mv "/no/such/src" "$INSTALL_DIR/atomic_mv_fail" || true
 _install_atomic_curl "file:///no/such/rpi-atomic-curl-missing" "$INSTALL_DIR/atomic_curl_fail" || true
 
 echo "0 3 * * 0 $INSTALL_DIR/update_pi_os.sh >/dev/null" > "$MOCK_DIR/root_cron"

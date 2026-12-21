@@ -233,5 +233,5 @@ docker run --rm fedora:46 bash -c 'dnf install -y -q curl procps >/dev/null && r
 
 - `lib/telemetry.sh` is opt-in, reads only a root-owned literal configuration, and never uploads raw logs, command arguments, addresses or hostnames. Success summaries go to Logs; only failures go to Errors. Preserve bounded delivery and task exit status.
 - Install, migration and uninstall helper allowlists include `telemetry.sh`. Keep `tests/component_tests_telemetry.bats` in the coverage gate.
-- `webui/` is optional and must remain loopback-only, run as a normal user, enforce browser request protections and use fixed protected script paths. It must not change cron or handle monitoring/mail credentials. Run its unit and HTTP tests before release.
+- `webui/` is optional and must remain loopback-only, run as a normal user, enforce browser request protections and use fixed protected script paths. It must not change cron or handle monitoring/mail credentials. Run its unit and HTTP tests before release; enforce at least 90% coverage per Python product file and Lizard cyclomatic complexity at most 15, using `webui/requirements-dev.txt` and the commands in `webui/README.md`.
 - See [observability](docs/observability.md), [dashboard setup](webui/README.md) and [dependency audit](docs/dependency-updates.md).

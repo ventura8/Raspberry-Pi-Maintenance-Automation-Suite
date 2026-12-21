@@ -47,4 +47,4 @@ When behavior or standards change, update:
 
 ## Optional monitoring and local dashboard
 
-See `docs/observability.md` for opt-in Better Stack reporting and `webui/README.md` for loopback-only controls. Preserve trusted credential configuration, allowlisted telemetry fields, bounded requests, and nonzero maintenance failures. Dashboard task execution must remain fixed-path, user-run, and protected against cross-origin requests. Run both Bash Docker gates and the optional dashboard tests before release.
+See `docs/observability.md` for opt-in Better Stack reporting and `webui/README.md` for loopback-only controls. Preserve trusted credential configuration, allowlisted telemetry fields, bounded requests, and nonzero maintenance failures. Dashboard task execution must remain fixed-path, user-run, and protected against cross-origin requests. Run both Bash Docker gates and the optional dashboard tests before release, including per-file Python coverage ≥90% and Lizard complexity ≤15.
