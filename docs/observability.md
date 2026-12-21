@@ -9,9 +9,15 @@ No setup is needed for project reporting. Fresh installs and updates use the pro
 To disable both destinations persistently, create the following root-owned file before installing or updating, or at any later time:
 
 ```bash
-sudo install -d -o root -g root -m 0755 /etc/pi-maintenance
-sudo install -o root -g root -m 0644 /dev/null /etc/pi-maintenance/telemetry.conf
-printf 'ENABLED=false\n' | sudo tee /etc/pi-maintenance/telemetry.conf >/dev/null
+sudo bash <<'EOF'
+set -eu
+install -d -o root -g root -m 0755 /etc/pi-maintenance
+config_tmp=$(mktemp /etc/pi-maintenance/.telemetry.XXXXXX)
+trap 'rm -f -- "$config_tmp"' EXIT
+printf 'ENABLED=false\n' > "$config_tmp"
+chmod 0644 "$config_tmp"
+mv -f -- "$config_tmp" /etc/pi-maintenance/telemetry.conf
+EOF
 ```
 
 This replaces any existing custom telemetry configuration. Mode `0644` lets both root cron tasks and the user-run Pi-Apps task honor the opt-out. The installer and self-updates never overwrite or delete this file. For a single invocation, set `PI_TELEMETRY_DISABLED=1` or `DO_NOT_TRACK=1` in the maintenance process environment (for example `sudo env DO_NOT_TRACK=1 /usr/local/lib/pi-maintenance/update_pi_os.sh`). Either environment opt-out takes precedence over an enabled file. Removing the file or changing it to `ENABLED=true` restores default reporting.
@@ -30,9 +36,9 @@ ERRORS_TOKEN=REPLACE_WITH_ERRORS_APPLICATION_TOKEN
 ERRORS_PROJECT_ID=123
 ```
 
-The hosts above are examples. Use an HTTP Logs source's token/host and a separate Errors application's Sentry DSN (`https://TOKEN@HOST/ID`). Only HTTPS destinations under `betterstackdata.com` and `betterstack.com` are accepted. Do not include a scheme, port, path, quotes, spaces, or shell expressions in values. Omitted keys retain project defaults; explicitly set `LOGS_TOKEN=` or `ERRORS_TOKEN=` to disable only that destination. Unknown keys and invalid configuration disable reporting. `ENVIRONMENT` defaults to `production`; only `production`, `staging`, and `test` are accepted. Use `test` for synthetic checks and exclude it from production alerts.
+The hosts above are examples. Use an HTTP Logs source's token/host and a separate Errors application's Sentry DSN (`https://TOKEN@HOST/ID`). Only HTTPS destinations under `betterstackdata.com` and `betterstack.com` are accepted. Do not include a scheme, port, path, quotes, spaces, or shell expressions in values. Omitted keys retain project defaults; explicitly set `LOGS_TOKEN=` or `ERRORS_TOKEN=` to disable only that destination. Unknown keys, invalid `ENABLED` values, or invalid `ENVIRONMENT` values disable both destinations. Invalid destination hosts, tokens, or the Errors project ID suppress only the affected destination; the other destination can still report. `ENVIRONMENT` defaults to `production`; only `production`, `staging`, and `test` are accepted. Use `test` for synthetic checks and exclude it from production alerts.
 
-Existing configuration must be a readable regular file owned by root, with no symlink or group/other writable ancestor. An unreadable, malformed or untrusted file disables telemetry rather than falling back to project defaults. Keep the directory root-owned with mode `0755`; custom private ingestion credentials can use mode `0600`, or `0640` with a dedicated trusted group for user-run Pi-Apps. An unreadable configuration disables delivery for that account. Environment variables cannot replace the configuration path. Configuration is parsed as data, never sourced or evaluated. Avoid Bash tracing (`bash -x` or `set -x`) with private overrides.
+Existing configuration must be a readable regular file owned by root, with no symlink or group/other writable ancestor. An unreadable or untrusted file, or a parser-rejected key, disables both destinations rather than falling back to project defaults. Destination-value validation is independent as described above. Keep the directory root-owned with mode `0755`; custom private ingestion credentials can use mode `0600`, or `0640` with a dedicated trusted group for user-run Pi-Apps. An unreadable configuration disables delivery for that account. Environment variables cannot replace the configuration path. Configuration is parsed as data, never sourced or evaluated. Avoid Bash tracing (`bash -x` or `set -x`) with private overrides.
 
 ## Data and delivery
 
