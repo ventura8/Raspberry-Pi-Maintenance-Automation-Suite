@@ -99,7 +99,7 @@ class StateStore:
             info = os.fstat(stream.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
                 raise PermissionError('Dashboard state files must be private regular files')
-            return stream.read(262144)
+            return stream.read(2097152)
 
 
 class Runner:
@@ -121,8 +121,9 @@ class Runner:
                 if record and isinstance(record, dict) and record.get('task') == task:
                     if record.get('result') == 'running':
                         record['result'] = 'unknown after server restart; check system before running again'
+                    tail = record.pop('output', '')
                     self.history[task] = record
-                    self.output[task] = deque(self.store.read(task + '.log').splitlines()[-1000:], maxlen=1000)
+                    self.output[task] = deque(tail.splitlines()[-1000:], maxlen=1000)
             except ValueError:
                 continue
         self.last = max(self.history.values(), key=lambda record: str(record.get('started', '')), default=None)
@@ -130,8 +131,7 @@ class Runner:
 
     def _persist(self, task):
         tail = '\n'.join(self.output[task]).encode('utf-8')[-262144:].decode('utf-8', errors='ignore')
-        self.store.write(task + '.log', tail)
-        self.store.write(task + '.json', json.dumps(self.history[task]))
+        self.store.write(task + '.json', json.dumps({**self.history[task], 'output': tail}, ensure_ascii=False))
 
     def snapshot(self, errors=False, task=None, lines=100):
         if task is not None and task not in TASKS:

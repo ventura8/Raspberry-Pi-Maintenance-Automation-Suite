@@ -1,5 +1,6 @@
 """Safety checks without launching maintenance or requiring a running web server."""
 import io
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -102,14 +103,14 @@ class SafetyTests(unittest.TestCase):
         runner._persist('os-update')
         fresh = self.runner().snapshot(task='os-update')
         self.assertEqual(fresh['tasks']['os-update']['result'], 'success')
-        log = Path(self.directory.name) / 'os-update.log'
-        self.assertLessEqual(log.stat().st_size, 262144)
+        log = Path(self.directory.name) / 'os-update.json'
+        self.assertLessEqual(len(json.loads(log.read_text())['output'].encode('utf-8')), 262144)
         self.assertEqual(log.stat().st_mode & 0o777, 0o600)
         log.unlink()
         log.symlink_to('/etc/passwd')
         store = StateStore(self.directory.name)
         with self.assertRaises(OSError):
-            store.read('os-update.log')
+            store.read('os-update.json')
 
     def test_success_and_non_pi_guard(self):
         runner = self.runner()
@@ -204,25 +205,21 @@ class SafetyTests(unittest.TestCase):
         self.assertIn('Error: unable to persist task history', runner.snapshot()['lines'])
 
     def test_initial_persistence_failures_never_launch_or_leave_running_records(self):
-        for suffix in ('.log', '.json'):
-            with self.subTest(suffix=suffix), tempfile.TemporaryDirectory() as directory:
-                runner = Runner(directory)
-                write = runner.store.write
-
-                def failing_write(name, text):
-                    if name.endswith(suffix):
-                        raise OSError('disk full')
-                    write(name, text)
-
-                with patch('webui.core.os.geteuid', return_value=1000), patch('webui.core.trusted_script'), \
-                        patch('webui.core.threading.Thread') as thread, \
-                        patch.object(runner.store, 'write', side_effect=failing_write):
-                    with self.assertRaises(OSError):
-                        runner.start('os-update')
-                    thread.assert_not_called()
-                self.assertFalse(runner.active)
-                self.assertIn('no task launched', runner.snapshot()['tasks']['os-update']['result'])
-                self.assertEqual(Runner(directory).snapshot()['tasks']['os-update']['result'], 'never run')
+        runner = self.runner()
+        runner.history['os-update'] = {'task': 'os-update', 'result': 'success', 'started': '2026-12-21'}
+        runner.output['os-update'] = ['previous output']
+        runner._persist('os-update')
+        with patch('webui.core.os.geteuid', return_value=1000), patch('webui.core.trusted_script'), \
+                patch('webui.core.threading.Thread') as thread, \
+                patch('webui.core.os.replace', side_effect=OSError('disk full')):
+            with self.assertRaises(OSError):
+                runner.start('os-update')
+            thread.assert_not_called()
+        self.assertFalse(runner.active)
+        self.assertIn('no task launched', runner.snapshot()['tasks']['os-update']['result'])
+        restored = self.runner().snapshot(task='os-update')
+        self.assertEqual(restored['tasks']['os-update']['result'], 'success')
+        self.assertEqual(restored['lines'], ['previous output'])
 
     def test_utf8_output_survives_ascii_parent_locale(self):
         import subprocess
