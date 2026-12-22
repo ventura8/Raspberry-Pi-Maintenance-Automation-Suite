@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pi Maintenance</title><link rel="stylesheet" href="/static/style.css"><script src="/static/app.js" type="module"></script></head>
+<body><main><p>LOCAL DASHBOARD</p><h1>Pi Maintenance</h1><output id="notice">Connecting…</output>
+<section><h2>System status</h2><pre id="status"></pre></section>
+<section><h2>Run maintenance</h2><p>Tasks may update software, remove unused Docker data, or schedule a reboot.</p>
+<div id="tasks">
+<p><button data-task="os-update">Update OS</button> <span id="result-os-update">Never run</span></p>
+<p><button data-task="firmware-update">Update firmware</button> <span id="result-firmware-update">Never run</span></p>
+<p><button data-task="pip-update">Update Pi pip</button> <span id="result-pip-update">Never run</span></p>
+<p><button data-task="docker-cleanup">Clean Docker</button> <span id="result-docker-cleanup">Never run</span></p>
+<p><button data-task="pi-apps-update">Update Pi-Apps</button> <span id="result-pi-apps-update">Never run</span></p>
+</div></section>
+<section><h2>Task output</h2><label><input id="errors" type="checkbox"> Only error lines</label>
+<label> Task <select id="log-task"><option value="os-update">OS</option><option value="firmware-update">Firmware</option><option value="pip-update">Pi pip</option><option value="docker-cleanup">Docker</option><option value="pi-apps-update">Pi-Apps</option></select></label>
+<label> Lines <select id="log-lines"><option>100</option><option>250</option><option>1000</option></select></label>
+<pre id="logs" aria-live="off">No task output yet.</pre></section></main></body></html>

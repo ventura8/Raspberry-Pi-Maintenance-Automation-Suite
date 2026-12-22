@@ -304,10 +304,10 @@ pkg_update_system() {
     case "$family" in
         debian)
             echo "--- Running 'sudo apt-get update' ---"
-            sudo DEBIAN_FRONTEND=noninteractive apt-get update 2>&1
+            sudo DEBIAN_FRONTEND=noninteractive apt-get update 2>&1 || return $?
             echo ""
             echo "--- Running 'sudo apt-get full-upgrade -y' ---"
-            sudo DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y 2>&1
+            sudo DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y 2>&1 || return $?
             echo ""
             echo "--- Running 'sudo apt-get autoremove -y' ---"
             sudo DEBIAN_FRONTEND=noninteractive apt-get autoremove -y 2>&1
@@ -315,7 +315,7 @@ pkg_update_system() {
         redhat)
             if command -v dnf > /dev/null 2>&1; then
                 echo "--- Running 'sudo dnf upgrade -y' ---"
-                sudo dnf upgrade -y 2>&1
+                sudo dnf upgrade -y 2>&1 || return $?
                 echo ""
                 echo "--- Running 'sudo dnf autoremove -y' ---"
                 sudo dnf autoremove -y 2>&1

@@ -19,6 +19,8 @@ if [[ -f "$_RPI_HERE/lib/os_pkg.sh" ]]; then
     source "$_RPI_HERE/lib/mail_send.sh"
     # shellcheck source=../lib/ui_msg.sh
     source "$_RPI_HERE/lib/ui_msg.sh"
+    # shellcheck source=../lib/telemetry.sh
+    source "$_RPI_HERE/lib/telemetry.sh"
 elif [[ -f "$_RPI_HERE/../lib/os_pkg.sh" ]]; then
     # shellcheck source=../lib/os_pkg.sh
     source "$_RPI_HERE/../lib/os_pkg.sh"
@@ -26,10 +28,13 @@ elif [[ -f "$_RPI_HERE/../lib/os_pkg.sh" ]]; then
     source "$_RPI_HERE/../lib/mail_send.sh"
     # shellcheck source=../lib/ui_msg.sh
     source "$_RPI_HERE/../lib/ui_msg.sh"
+    # shellcheck source=../lib/telemetry.sh
+    source "$_RPI_HERE/../lib/telemetry.sh"
 fi
 
 main() {
-    LOG_FILE=$(mktemp)
+    pi_task_begin update_pip "$_RPI_HERE"
+    LOG_FILE=$(mktemp) || return 1
     PI_HOSTNAME=$(hostname)
     SUBJECT_LINE="Raspberry Pi Pip Update Report for $PI_HOSTNAME - $(date)"
 
@@ -46,16 +51,25 @@ main() {
 
         _pi_echo "--- Upgrading outdated pip3 packages ---"
         # Extract package names while ignoring the header and any warning noise
-        OUTDATED_PACKAGES=$(sudo -H pip3 list --outdated --break-system-packages 2> /dev/null | awk 'NR>2 {print $1}')
+        OUTDATED_PACKAGES=$(
+            set -o pipefail
+            sudo -H pip3 list --outdated --break-system-packages 2> /dev/null |
+                awk 'NR>2 {print $1}'
+        ) || pi_task_failed package_update "$?"
 
-        if [[ -z "$OUTDATED_PACKAGES" ]]; then
+        if [[ "$RPI_TASK_RC" -ne 0 ]]; then
+            _pi_echo "Unable to list outdated packages. Upgrade skipped."
+        elif [[ -z "$OUTDATED_PACKAGES" ]]; then
             _pi_echo "All pip3 packages are up-to-date."
         else
             echo "Upgrading: $OUTDATED_PACKAGES"
             # Filter warnings during the bulk upgrade process
-            echo "$OUTDATED_PACKAGES" |
-                xargs sudo -H pip3 install --upgrade --break-system-packages 2>&1 |
-                grep -vE "DEPRECATION|Wheel filename|normalized"
+            (
+                set -o pipefail
+                echo "$OUTDATED_PACKAGES" |
+                    xargs sudo -H pip3 install --upgrade --break-system-packages 2>&1 |
+                    sed -E '/DEPRECATION|Wheel filename|normalized/d'
+            ) || pi_task_failed package_update "$?"
         fi
         echo ""
 
@@ -64,17 +78,23 @@ main() {
         _pi_echo "======================================================="
     } > "$LOG_FILE"
 
+    # Console output supports the optional local dashboard; installed cron redirects it.
+    cat "$LOG_FILE"
+
     if ! declare -F send_mail > /dev/null 2>&1; then
         echo "ERROR: mail helper (lib/mail_send.sh) is not available" >&2
         return 1
     fi
     if ! send_mail "$RECIPIENT_EMAIL" "$SUBJECT_LINE" "Raspberry Pi Pip Update" "$LOG_FILE"; then
+        pi_task_failed mail 1
         echo "WARNING: failed to deliver email notification" >&2
     fi
     # --- Cleanup ---
     rm "$LOG_FILE"
+    return "$RPI_TASK_RC"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    trap 'pi_telemetry_finish "$?"' EXIT
     main "$@"
 fi

@@ -77,7 +77,7 @@ COVERAGE_OUTPUT_DIR="${COVERAGE_OUTPUT:-./coverage}"
 KCOV_INCLUDE_PATH="$PWD/install.sh,$PWD/uninstall.sh"
 KCOV_INCLUDE_PATH+=",$PWD/scripts/update_pi_os.sh,$PWD/scripts/update_pi_firmware.sh,$PWD/scripts/update_pip.sh"
 KCOV_INCLUDE_PATH+=",$PWD/scripts/docker_cleanup.sh,$PWD/scripts/update_pi_apps.sh,$PWD/scripts/update_samsung_ssd.sh"
-KCOV_INCLUDE_PATH+=",$PWD/scripts/update_self.sh"
+KCOV_INCLUDE_PATH+=",$PWD/scripts/update_self.sh,$PWD/lib/telemetry.sh"
 KCOV_INCLUDE_PATH+=",$PWD/scripts/coverage/kcov_install_entry.sh,$PWD/scripts/coverage/kcov_install_driver.sh"
 KCOV_EXCLUDE_PATTERN="/usr/lib,/tmp,$PWD/tests,$PWD/coverage,.git,.github,$MOCK_DIR,.ps1,.bashrc,.profile,"
 KCOV_EXCLUDE_PATTERN+=".bash_logout,install_lib.sh,pi-apps/updater,lib/os_pkg.sh,lib/mail_send.sh,/lib/os_pkg.sh,/lib/mail_send.sh"
@@ -148,11 +148,15 @@ if [[ "$MODE" = "all" ]] || [[ "$MODE" = "maintenance" ]]; then
         kcov "${KCOV_ARGS[@]}" "$COVERAGE_OUTPUT_DIR/component_tests_samsung" bats tests/component_tests_samsung.bats
         kcov "${KCOV_ARGS[@]}" "$COVERAGE_OUTPUT_DIR/component_tests_self_update" bats tests/component_tests_self_update.bats
         kcov "${KCOV_ARGS[@]}" "$COVERAGE_OUTPUT_DIR/component_tests_os_pkg" bats tests/component_tests_os_pkg.bats
+        kcov "${KCOV_ARGS[@]}" "$COVERAGE_OUTPUT_DIR/component_tests_telemetry" bats tests/component_tests_telemetry.bats
+        kcov "${KCOV_ARGS[@]}" "$COVERAGE_OUTPUT_DIR/component_tests_failure_status" bats tests/component_tests_failure_status.bats
     else
         bats tests/component_tests.bats
         bats tests/component_tests_samsung.bats
         bats tests/component_tests_self_update.bats
         bats tests/component_tests_os_pkg.bats
+        bats tests/component_tests_telemetry.bats
+        bats tests/component_tests_failure_status.bats
     fi
 fi
 
@@ -365,7 +369,13 @@ if [[ "$COVERAGE_ENABLED" = "1" ]]; then
             "$COVERAGE_OUTPUT_DIR/install_phase3_edge_cases" \
             "$COVERAGE_OUTPUT_DIR/uninstall"
     elif [[ "$MODE" = "maintenance" ]]; then
-        cp -r "$COVERAGE_OUTPUT_DIR/component_tests/"* "$HTML_REPORT_DIR/"
+        kcov --merge "$HTML_REPORT_DIR" \
+            "$COVERAGE_OUTPUT_DIR/component_tests" \
+            "$COVERAGE_OUTPUT_DIR/component_tests_samsung" \
+            "$COVERAGE_OUTPUT_DIR/component_tests_self_update" \
+            "$COVERAGE_OUTPUT_DIR/component_tests_os_pkg" \
+            "$COVERAGE_OUTPUT_DIR/component_tests_telemetry" \
+            "$COVERAGE_OUTPUT_DIR/component_tests_failure_status"
     else
         kcov --merge "$HTML_REPORT_DIR" \
             "$COVERAGE_OUTPUT_DIR/install_coverage_driver" \
@@ -374,6 +384,8 @@ if [[ "$COVERAGE_ENABLED" = "1" ]]; then
             "$COVERAGE_OUTPUT_DIR/component_tests_samsung" \
             "$COVERAGE_OUTPUT_DIR/component_tests_self_update" \
             "$COVERAGE_OUTPUT_DIR/component_tests_os_pkg" \
+            "$COVERAGE_OUTPUT_DIR/component_tests_telemetry" \
+            "$COVERAGE_OUTPUT_DIR/component_tests_failure_status" \
             "$COVERAGE_OUTPUT_DIR/install_interactive" \
             "$COVERAGE_OUTPUT_DIR/install_extended" \
             "$COVERAGE_OUTPUT_DIR/install_root_owned" \
@@ -389,7 +401,6 @@ if [[ "$COVERAGE_ENABLED" = "1" ]]; then
     MERGED_XML=$(find "$HTML_REPORT_DIR" -name "cobertura.xml" | head -n 1)
     if [[ -f "$MERGED_XML" ]]; then
         mv "$MERGED_XML" "$COVERAGE_OUTPUT_DIR/cobertura.xml"
-        sed -i 's/branches-covered="\([^"]*\)"/branches-covered="\1" branches-valid="0"/g' "$COVERAGE_OUTPUT_DIR/cobertura.xml"
         sed -i 's/<package name="[^"]*"/<package name="RPi Maintenance Scripts"/g' "$COVERAGE_OUTPUT_DIR/cobertura.xml"
     fi
 fi

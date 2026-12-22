@@ -89,3 +89,7 @@ The suite includes a self-healing capability (`scripts/update_self.sh`) that ens
 - [Development & Standards](docs/development_standards.md)
 - [Release Notes (GitHub description)](docs/releases/v1.1.13.md) — prepare via `.agents/skills/prepare-release`; published automatically by `.github/workflows/release.yml` when the matching tag is pushed
 - [Prompt Templates for Chat Workflows](.github/prompts/README.md)
+
+## Optional observability and dashboard
+
+`lib/telemetry.sh` supplies default-on Better Stack task reporting with bundled public client-ingestion keys. Never commit management/API credentials. Preserve root-owned `/etc/pi-maintenance/telemetry.conf` overrides and `ENABLED=false` opt-outs across updates; `DO_NOT_TRACK=1` and `PI_TELEMETRY_DISABLED=1` disable individual runs. The shared test mocks disable delivery; telemetry tests use an isolated curl mock. See [observability](docs/observability.md) and [local dashboard](webui/README.md). Run `tests/component_tests_telemetry.bats` within the normal suite and the optional web UI tests in its isolated environment, including the per-file 90% coverage and Lizard complexity ≤15 gates documented in `webui/README.md`. All maintenance failures must preserve the first failing exit status after report delivery and cleanup. Every fresh-install UI and matrix path must stop before task scheduling if downloads fail. Release notes: [v1.2.0](docs/releases/v1.2.0.md).

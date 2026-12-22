@@ -43,3 +43,7 @@ Mandatory workflow for agents working on this Bash / BATS / Dockerized suite.
 ./tests/run_suite.sh --installer-only
 COVERAGE=1 ./tests/run_suite.sh
 ```
+
+## Optional monitoring and dashboard checks
+
+The full Bash suite includes telemetry privacy and delivery tests. Also run the optional dashboard unit/HTTP tests with coverage as described in `webui/README.md`. New scripts must preserve the first failing task status after report delivery and cleanup. Monitoring defaults on with dedicated public client-ingestion keys. Keep configuration overrides literal and root-owned, preserve opt-outs across updates, and keep management/API credentials outside version control. Routine tests disable telemetry; only isolated mocked or explicitly synthetic tests enable it.

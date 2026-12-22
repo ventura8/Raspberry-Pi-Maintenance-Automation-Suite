@@ -1,0 +1,11 @@
+[run]
+source = webui.app,webui.core
+relative_files = True
+data_file = reports/.webui-coverage
+
+[report]
+fail_under = 90
+show_missing = True
+
+[xml]
+output = reports/webui-coverage.xml

@@ -1,6 +1,6 @@
 # Dated snapshot (DL3007) rather than :latest. `pacman -Syu` below upgrades
 # to current rolling Arch, so the lane still tracks rolling Arch.
-FROM archlinux:base-20261206.0.635019
+FROM archlinux:base-20261213.0.638843
 
 # Prefer a generated UTF-8 locale for predictable test environments.
 ENV LANG=en_US.UTF-8
@@ -15,9 +15,9 @@ RUN pacman -Syu --noconfirm \
     && locale-gen \
     && pacman -Scc --noconfirm \
     && { python -m pip install --break-system-packages --no-cache-dir \
-            --only-binary :all: 'lizard==1.26.1' \
+            --only-binary :all: 'lizard==1.26.2' \
         || pip install --no-cache-dir \
-            --only-binary :all: 'lizard==1.26.1'; }
+            --only-binary :all: 'lizard==1.26.2'; }
 
 COPY docker/images/tests/scripts/common.sh /tmp/common.sh
 ARG CI_UID=1000

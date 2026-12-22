@@ -20,6 +20,8 @@ if [[ -f "$_RPI_HERE/lib/os_pkg.sh" ]]; then
     source "$_RPI_HERE/lib/mail_send.sh"
     # shellcheck source=../lib/ui_msg.sh
     source "$_RPI_HERE/lib/ui_msg.sh"
+    # shellcheck source=../lib/telemetry.sh
+    source "$_RPI_HERE/lib/telemetry.sh"
 elif [[ -f "$_RPI_HERE/../lib/os_pkg.sh" ]]; then
     # shellcheck source=../lib/os_pkg.sh
     source "$_RPI_HERE/../lib/os_pkg.sh"
@@ -27,10 +29,13 @@ elif [[ -f "$_RPI_HERE/../lib/os_pkg.sh" ]]; then
     source "$_RPI_HERE/../lib/mail_send.sh"
     # shellcheck source=../lib/ui_msg.sh
     source "$_RPI_HERE/../lib/ui_msg.sh"
+    # shellcheck source=../lib/telemetry.sh
+    source "$_RPI_HERE/../lib/telemetry.sh"
 fi
 
 main() {
-    LOG_FILE=$(mktemp)
+    pi_task_begin docker_cleanup "$_RPI_HERE"
+    LOG_FILE=$(mktemp) || return 1
     PI_HOSTNAME=$(hostname)
     SUBJECT_LINE="Raspberry Pi Docker Cleanup Report for $PI_HOSTNAME - $(date)"
 
@@ -46,7 +51,7 @@ main() {
         _pi_echo "--- Step 1: System Prune ---"
         # system prune handles stopped containers, unused networks, and dangling images.
         # The -a flag is omitted here to ensure compatibility with your Docker version.
-        sudo docker system prune -f --volumes 2>&1
+        sudo docker system prune -f --volumes 2>&1 || pi_task_failed cleanup "$?"
         echo ""
 
         _pi_echo "--- Step 2: Builder Prune ---"
@@ -54,11 +59,15 @@ main() {
         if sudo docker buildx version &> /dev/null; then
             _pi_echo "Modern Buildx detected. Pruning build cache..."
             # Using --force to handle confirmation natively.
-            sudo docker buildx prune --force 2>&1
+            sudo docker buildx prune --force 2>&1 || pi_task_failed cleanup "$?"
         else
             _pi_echo "Buildx not detected. Falling back to legacy builder..."
             # Filters out the legacy builder deprecation noise and installation suggestions.
-            sudo docker builder prune -f 2>&1 | grep -vE "DEPRECATED|Install the buildx|docs.docker.com"
+            (
+                set -o pipefail
+                sudo docker builder prune -f 2>&1 | sed -E '/DEPRECATED|Install the buildx|docs.docker.com/d'
+            ) ||
+                pi_task_failed cleanup "$?"
         fi
         echo ""
 
@@ -69,17 +78,23 @@ main() {
         _pi_echo "$REPORT_SEPARATOR"
     } > "$LOG_FILE"
 
+    # Console output supports the optional local dashboard; installed cron redirects it.
+    cat "$LOG_FILE"
+
     if ! declare -F send_mail > /dev/null 2>&1; then
         echo "ERROR: mail helper (lib/mail_send.sh) is not available" >&2
         return 1
     fi
     if ! send_mail "$RECIPIENT_EMAIL" "$SUBJECT_LINE" "Raspberry Pi Docker" "$LOG_FILE"; then
+        pi_task_failed mail 1
         echo "WARNING: failed to deliver email notification" >&2
     fi
     # --- Cleanup ---
     rm "$LOG_FILE"
+    return "$RPI_TASK_RC"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    trap 'pi_telemetry_finish "$?"' EXIT
     main "$@"
 fi

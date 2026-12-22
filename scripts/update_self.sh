@@ -24,6 +24,8 @@ if [[ -f "$_RPI_HERE/lib/os_pkg.sh" ]]; then
     source "$_RPI_HERE/lib/mail_send.sh"
     # shellcheck source=../lib/ui_msg.sh
     source "$_RPI_HERE/lib/ui_msg.sh"
+    # shellcheck source=../lib/telemetry.sh
+    source "$_RPI_HERE/lib/telemetry.sh"
 elif [[ -f "$_RPI_HERE/../lib/os_pkg.sh" ]]; then
     # shellcheck source=../lib/os_pkg.sh
     source "$_RPI_HERE/../lib/os_pkg.sh"
@@ -31,6 +33,8 @@ elif [[ -f "$_RPI_HERE/../lib/os_pkg.sh" ]]; then
     source "$_RPI_HERE/../lib/mail_send.sh"
     # shellcheck source=../lib/ui_msg.sh
     source "$_RPI_HERE/../lib/ui_msg.sh"
+    # shellcheck source=../lib/telemetry.sh
+    source "$_RPI_HERE/../lib/telemetry.sh"
 fi
 
 log() {
@@ -54,6 +58,7 @@ send_notification() {
     if send_mail "$recipient" "$subject" "Pi Maintenance" "$body_file"; then
         log "Email notification delivered to $recipient."
     else
+        pi_task_failed mail 1
         log "Failed to deliver email notification to $recipient."
     fi
     rm -f "$body_file"
@@ -62,6 +67,7 @@ send_notification() {
 
 exit_with_failure() {
     local reason="$1"
+    pi_task_failed self_update 1
     log "Error: $reason"
     send_notification "$(_pi_gettext "Pi Maintenance Update Failed")" "$(_pi_gettextf "The auto-update failed. Reason: %s" "$reason")"
     exit 1
@@ -85,6 +91,7 @@ stage_release_tree() {
 }
 
 main() {
+    pi_task_begin update_self "$_RPI_HERE"
     log "$(_pi_gettext "Checking for updates...")"
 
     if ! command -v curl &> /dev/null; then
@@ -128,7 +135,7 @@ main() {
         log "$(_pi_gettext "System is up to date.")"
         send_notification "$(_pi_gettext "Pi Maintenance: System Up to Date")" \
             "$(_pi_gettextf "The system is running the latest version: %s." "$LOCAL_TAG")"
-        exit 0
+        exit "$RPI_TASK_RC"
     else
         log "Update available! ($LOCAL_TAG -> $REMOTE_TAG)"
 
@@ -171,7 +178,7 @@ main() {
             rm -rf "$stage_dir"
             # Send Success Email for test verification
             send_notification "Pi Maintenance Suite Updated" "The suite has been updated to version $REMOTE_TAG."
-            exit 0
+            exit "$RPI_TASK_RC"
         fi
 
         log "Running installer to update scripts..."
@@ -195,7 +202,8 @@ main() {
 
         send_notification "Pi Maintenance Suite Updated" "The suite has been updated to version $REMOTE_TAG."
     fi
-    return
+    return "$RPI_TASK_RC"
 }
 
+trap 'pi_telemetry_finish "$?"' EXIT
 main "$@"

@@ -4,6 +4,9 @@
 MOCK_SHEBANG='#!/bin/bash'
 set -e
 
+# Product telemetry defaults on; routine tests must never send production events.
+export PI_TELEMETRY_DISABLED=1
+
 # Define mock directory (callers may set MOCK_DIR before sourcing for isolation)
 export MOCK_DIR="${MOCK_DIR:-/tmp/mocks}"
 mkdir -p "$MOCK_DIR"

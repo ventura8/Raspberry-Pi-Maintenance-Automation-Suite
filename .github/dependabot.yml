@@ -32,3 +32,11 @@ updates:
     labels:
       - "dependencies"
       - "ci"
+
+  - package-ecosystem: "pip"
+    directory: "/webui"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+      - "ci"

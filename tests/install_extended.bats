@@ -118,22 +118,32 @@ EOF
     rm -f /tmp/install_temp_fresh.sh
 }
 @test "Install: Download Scripts - VERSION unavailable" {
-    # Source a copy under MOCK_DIR so repo-root VERSION is not visible; curl fails.
-    CUT_LINE=$(grep -n "# --- Entry Point ---" ./install.sh | head -n 1 | cut -d: -f1)
-    head -n "$((CUT_LINE - 1))" ./install.sh > "$MOCK_DIR/install_lib_nover.sh"
-    rm -f "$MOCK_DIR/VERSION"
-
+    # Only VERSION is unavailable; helpers and maintenance scripts must still install.
+    local staged="$BATS_TEST_TMPDIR/no-version"
+    mkdir -p "$staged" "$INSTALL_DIR"
+    cp ./install.sh "$staged/install.sh"
+    cp "$MOCK_DIR/curl" "$MOCK_DIR/curl-success"
     cat << 'EOF' > "$MOCK_DIR/curl"
 #!/bin/bash
-exit 1
+for arg in "$@"; do
+    [[ $arg == */VERSION ]] && exit 22
+done
+exec "${MOCK_DIR}/curl-success" "$@"
 EOF
     chmod +x "$MOCK_DIR/curl"
 
-    mkdir -p "$INSTALL_DIR"
-    run bash -c "export PATH=$MOCK_DIR:$PATH; export INSTALL_DIR=$INSTALL_DIR; source \"$MOCK_DIR/install_lib_nover.sh\"; download_scripts"
+    run env INSTALL_SH="$staged/install.sh" bash -c '
+        source "$1/helpers/install_test_paths.sh"
+        [[ $INSTALL_DIR == /tmp/scripts_boost ]] || exit 99
+        download_scripts
+    ' bash "$BATS_TEST_DIRNAME"
+    [[ "$status" -eq 0 ]]
     [[ "$output" =~ "Scripts updated" ]]
     [[ "$output" =~ "could not read VERSION" ]]
     [[ ! -f "$INSTALL_DIR/.version" ]]
+    [[ -s "$INSTALL_DIR/update_pi_os.sh" ]]
+    [[ -s "$INSTALL_DIR/lib/telemetry.sh" ]]
+    [[ -s "$INSTALL_DIR/lib/os_pkg.sh" ]]
 }
 
 @test "Install: Entry Point - Non-Interactive Update" {
@@ -316,4 +326,29 @@ source ./install.sh; echo \"\$MSMTP_CONF \$SSMTP_CONF \$REVALIASES\""
     [[ "$status" -ne 0 ]]
     [[ "$output" =~ "Invalid email format" ]]
     [[ ! "$output" =~ "Installation Complete!" ]]
+}
+
+@test "Install: all fresh paths abort before scheduling after failed downloads" {
+    local entry
+    for entry in run_fresh_install_matrix _run_fresh_install_text_after_deps run_fresh_install_whiptail; do
+        run bash -c '
+            source "$1"
+            MATRIX_EMAIL=test@example.com MATRIX_PASS=test
+            check_dependencies() { :; }
+            save_email_configuration() { :; }
+            configure_email_text() { :; }
+            configure_email_whiptail() { :; }
+            wt_yesno() { return 0; }
+            download_scripts() { return 7; }
+            _enable_default_fresh_tasks() { echo UNEXPECTED_SCHEDULE; }
+            _enable_selected_fresh_tasks_text() { echo UNEXPECTED_SCHEDULE; }
+            _enable_selected_fresh_tasks_whiptail() { echo UNEXPECTED_SCHEDULE; }
+            main_menu_text() { echo UNEXPECTED_MENU; }
+            main_menu_whiptail() { echo UNEXPECTED_MENU; }
+            "$2"
+        ' _ "$BATS_TEST_DIRNAME/helpers/install_test_paths.sh" "$entry"
+        [ "$status" -eq 1 ]
+        [[ "$output" != *UNEXPECTED_* ]]
+        [[ "$output" != *"Installation Complete!"* ]]
+    done
 }

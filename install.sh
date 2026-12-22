@@ -1063,6 +1063,8 @@ _install_atomic_curl() {
 
 download_scripts() {
     _pi_echo "Downloading/Updating scripts..."
+    _pi_echo "Better Stack errors and aggregate analytics are enabled by default."
+    _pi_echo "To opt out, set ENABLED=false in /etc/pi-maintenance/telemetry.conf (root-owned, readable by task users)."
     local failed=0
     if ! _install_mkdir "$INSTALL_DIR" "$INSTALL_DIR/lib"; then
         _pi_echof "Error: cannot create %s (root privileges required)." "$INSTALL_DIR"
@@ -1087,7 +1089,7 @@ download_scripts() {
 
     # Shared libraries used by maintenance scripts (apt/dnf/pacman + mail + UI helpers)
     local lib_file lib_src
-    for lib_file in os_pkg.sh mail_send.sh ui_msg.sh; do
+    for lib_file in os_pkg.sh mail_send.sh ui_msg.sh telemetry.sh; do
         lib_src=""
         if [[ -n "$_INSTALL_ROOT" ]] && [[ -f "$_INSTALL_ROOT/lib/$lib_file" ]]; then
             lib_src=$(_install_src_trusted "$_INSTALL_ROOT/lib/$lib_file") || lib_src=""
@@ -1106,6 +1108,9 @@ download_scripts() {
             fi
         fi
     done
+
+    # Never publish scripts requiring a helper that failed to install.
+    [[ "$failed" -eq 0 ]] || return 1
 
     for i in {1..7}; do
         local script="${SCRIPTS[$i]}"
@@ -1126,7 +1131,9 @@ download_scripts() {
     else
         _pi_echo "Scripts updated."
     fi
-    write_installed_version || failed=1
+    if [[ "$failed" -eq 0 ]]; then
+        write_installed_version || failed=1
+    fi
     sleep 1
     return "$failed"
 }
@@ -1169,7 +1176,7 @@ _is_suite_lib_dir() {
     for entry in "$dir"/* "$dir"/.[!.]*; do
         [[ -e "$entry" ]] || continue
         case "${entry##*/}" in
-            os_pkg.sh | mail_send.sh | ui_msg.sh | .rpi-install.* | *.rpi-new.*) ;;
+            os_pkg.sh | mail_send.sh | ui_msg.sh | telemetry.sh | .rpi-install.* | *.rpi-new.*) ;;
             *) return 1 ;;
         esac
     done
@@ -1852,7 +1859,7 @@ run_fresh_install_matrix() {
     echo ""
     check_dependencies
     save_email_configuration "$email" "$pass" || return 1
-    download_scripts
+    download_scripts || return 1
     _enable_default_fresh_tasks
     echo ""
     _pi_echo "Installation Complete!"
@@ -1865,7 +1872,7 @@ _run_fresh_install_text_after_deps() {
     _pi_echo "This wizard will set up your email and default schedules."
     echo ""
     configure_email_text
-    download_scripts
+    download_scripts || return 1
     _enable_selected_fresh_tasks_text
     echo ""
     _pi_echo "Installation Complete!"
@@ -1931,7 +1938,7 @@ run_fresh_install_whiptail() {
     }
 
     _pi_echo "[3/4] Downloading scripts..."
-    download_scripts
+    download_scripts || return 1
 
     _pi_echo "[4/4] Task selection..."
     _enable_selected_fresh_tasks_whiptail || {
